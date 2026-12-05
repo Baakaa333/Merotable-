@@ -1,25 +1,20 @@
 import { useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { LogIn } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowRight, LogIn, LogOut } from 'lucide-react';
 import Logo from '../components/Logo.jsx';
 import api, { errMsg } from '../lib/api.js';
 import { useAuthStore } from '../store/authStore.js';
 import { ROLE_HOME } from '../lib/format.js';
 
 export default function Login() {
-  const [params] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { token, user, setSession } = useAuthStore();
+  const { token, user, setSession, logout } = useAuthStore();
 
-  const requestedRole = params.get('role');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-
-  const switchingRole = Boolean(token && user && ((requestedRole && requestedRole !== user.role) || location.state?.switchReason));
-  if (token && user && !switchingRole) return <Navigate to={ROLE_HOME[user.role] || '/'} replace />;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -53,17 +48,22 @@ export default function Login() {
         <form onSubmit={submit} className="card space-y-4 p-6 sm:p-8">
           <div>
             <h2 className="text-xl font-bold text-stone-900">Sign in</h2>
-            <p className="text-sm text-stone-500">Enter your account email and password to continue.</p>
+            <p className="text-sm text-stone-500">Enter your email and password to access your dashboard.</p>
           </div>
 
-          {switchingRole && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">
+          {token && user && (
+            <div className="space-y-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
               <p className="font-medium">
-                {location.state?.switchReason || `Currently signed in as ${user.name} (${user.role}). Sign in below to switch account.`}
+                {location.state?.switchReason || `You are currently signed in as ${user.name} (${user.role}). Sign in below with another account, or confirm to continue.`}
               </p>
-              <Link to={ROLE_HOME[user.role] || '/'} className="mt-1 inline-block text-xs font-bold text-amber-700 underline">
-                Return to {user.role} dashboard
-              </Link>
+              <div className="flex flex-wrap gap-2">
+                <Link to={ROLE_HOME[user.role] || '/'} className="btn-primary !px-3 !py-1.5 text-xs">
+                  Continue as {user.name} <ArrowRight size={14} />
+                </Link>
+                <button type="button" onClick={logout} className="btn-secondary !px-3 !py-1.5 text-xs">
+                  <LogOut size={14} /> Sign out
+                </button>
+              </div>
             </div>
           )}
 
