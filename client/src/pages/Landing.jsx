@@ -5,7 +5,6 @@ import {
   Bell,
   ChefHat,
   ConciergeBell,
-  LayoutDashboard,
   QrCode,
   ShieldCheck,
   Smartphone,
@@ -17,35 +16,34 @@ import api, { errMsg } from '../lib/api.js';
 import { toast } from '../store/toastStore.js';
 
 const FEATURES = [
-  { icon: QrCode, title: 'Scan & order', text: 'Guests scan the table QR and order from a beautiful mobile menu. No app, no login.' },
+  { icon: QrCode, title: 'Scan & order', text: 'Guests scan the table QR and order from a clean mobile menu. No app, no login.' },
   { icon: ChefHat, title: 'Live kitchen display', text: 'Tickets arrive with a chime, timers turn amber then red, one tap to prepare or mark ready.' },
   { icon: Bell, title: 'Smart staff calls', text: 'Water, cutlery or the bill — waiters claim requests so nobody duplicates a trip.' },
   { icon: Zap, title: 'Real-time everywhere', text: 'Stock changes, order status and table state sync instantly over Socket.io.' },
-  { icon: ShieldCheck, title: 'Multi-tenant & secure', text: 'Strict per-restaurant isolation, role-based access, suspendable subscriptions.' },
-  { icon: Store, title: 'Built for SaaS', text: 'Super Admin onboards restaurants in seconds, each with its own team, tables and menu.' },
+  { icon: ShieldCheck, title: 'Multi-tenant & secure', text: 'Strict per-restaurant isolation, role-based access, and instant session resets.' },
+  { icon: Store, title: 'Built for hospitality', text: 'Onboard restaurants in seconds, each with its own team, tables, QR cards, and menu.' },
 ];
 
 export default function Landing() {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
 
-  const openCustomerDemo = async () => {
+  const openCustomerMenu = async () => {
     setLoading(true);
     try {
       const { data } = await api.get('/public/demo');
       navigate(data.path);
     } catch (err) {
-      toast.error(errMsg(err, 'No restaurant tables are set up yet. Sign in to Admin to add a table.'));
+      toast.error(errMsg(err, 'No restaurant tables are available right now.'));
     } finally {
       setLoading(false);
     }
   };
 
-  const demos = [
-    { icon: Smartphone, title: 'Customer QR Menu', text: 'Scan & order — no login', color: 'from-amber-400 to-amber-600', onClick: openCustomerDemo },
+  const quickLinks = [
+    { icon: Smartphone, title: 'Customer QR Menu', text: 'Scan & order — no login', color: 'from-amber-400 to-amber-600', onClick: openCustomerMenu },
     { icon: ChefHat, title: 'Kitchen Display', text: 'Chef login', color: 'from-orange-400 to-red-500', to: '/login?role=kitchen' },
     { icon: ConciergeBell, title: 'Staff Dashboard', text: 'Waiter login', color: 'from-emerald-400 to-emerald-600', to: '/login?role=staff' },
-    { icon: LayoutDashboard, title: 'Admin Panel', text: 'Owner login', color: 'from-stone-600 to-stone-800', to: '/login?role=admin' },
   ];
 
   return (
@@ -53,7 +51,6 @@ export default function Landing() {
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <Logo />
         <nav className="flex items-center gap-2">
-          <Link to="/login?role=superadmin" className="btn-ghost hidden sm:inline-flex">Super Admin</Link>
           <Link to="/login" className="btn-primary">Sign in</Link>
         </nav>
       </header>
@@ -68,18 +65,18 @@ export default function Landing() {
           one step ahead — all in one multi-tenant platform for restaurants and cafés.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <button onClick={openCustomerDemo} disabled={loading} className="btn-primary px-6 py-3 text-base">
-            {loading ? 'Opening…' : 'Try the customer demo'} <ArrowRight size={18} />
+          <button onClick={openCustomerMenu} disabled={loading} className="btn-primary px-6 py-3 text-base">
+            {loading ? 'Opening…' : 'Open QR menu'} <ArrowRight size={18} />
           </button>
-          <Link to="/login?role=admin" className="btn-secondary px-6 py-3 text-base">Explore admin panel</Link>
+          <Link to="/login" className="btn-secondary px-6 py-3 text-base">Team sign in</Link>
         </div>
       </section>
 
       <section className="mx-auto max-w-6xl px-5 pb-16">
-        <h2 className="mb-1 text-center text-2xl font-bold text-stone-900">Quick access by role</h2>
-        <p className="mb-8 text-center text-stone-500">Open each role in its own browser tab to see live updates across the restaurant.</p>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {demos.map(({ icon: Icon, title, text, color, to, onClick }) => {
+        <h2 className="mb-1 text-center text-2xl font-bold text-stone-900">Get started</h2>
+        <p className="mb-8 text-center text-stone-500">Order directly from your table or sign in as kitchen or floor staff.</p>
+        <div className="mx-auto grid max-w-4xl gap-4 sm:grid-cols-3">
+          {quickLinks.map(({ icon: Icon, title, text, color, to, onClick }) => {
             const inner = (
               <>
                 <span className={`mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br ${color} text-white shadow`}>

@@ -1,14 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { LogIn } from 'lucide-react';
 import Logo from '../components/Logo.jsx';
 import api, { errMsg } from '../lib/api.js';
 import { useAuthStore } from '../store/authStore.js';
 import { ROLE_HOME } from '../lib/format.js';
-
-const DEMO = [
-  { role: 'superadmin', label: 'Super Admin', email: 'superadmin@merotable.com', password: 'Super@123' },
-];
 
 export default function Login() {
   const [params] = useSearchParams();
@@ -17,19 +13,10 @@ export default function Login() {
   const { token, user, setSession } = useAuthStore();
 
   const requestedRole = params.get('role');
-  const preset = DEMO.find((d) => d.role === requestedRole);
-  const [email, setEmail] = useState(preset?.email || '');
-  const [password, setPassword] = useState(preset?.password || '');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (preset) {
-      setEmail(preset.email);
-      setPassword(preset.password);
-      setError('');
-    }
-  }, [preset]);
 
   const switchingRole = Boolean(token && user && ((requestedRole && requestedRole !== user.role) || location.state?.switchReason));
   if (token && user && !switchingRole) return <Navigate to={ROLE_HOME[user.role] || '/'} replace />;
@@ -65,8 +52,8 @@ export default function Login() {
         </div>
         <form onSubmit={submit} className="card space-y-4 p-6 sm:p-8">
           <div>
-            <h2 className="text-xl font-bold text-stone-900">Team sign in</h2>
-            <p className="text-sm text-stone-500">Admins, kitchen and floor staff.</p>
+            <h2 className="text-xl font-bold text-stone-900">Sign in</h2>
+            <p className="text-sm text-stone-500">Enter your account email and password to continue.</p>
           </div>
 
           {switchingRole && (
@@ -94,26 +81,6 @@ export default function Login() {
             <LogIn size={18} /> {loading ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
-
-        <div className="mt-5 rounded-2xl border border-dashed border-amber-300 bg-amber-50/60 p-4">
-          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-amber-700">Platform access</p>
-          <div className="flex flex-wrap items-center gap-2">
-            {DEMO.map((d) => (
-              <button
-                key={d.role}
-                type="button"
-                onClick={() => {
-                  setEmail(d.email);
-                  setPassword(d.password);
-                }}
-                className="rounded-full border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
-              >
-                Fill {d.label}
-              </button>
-            ))}
-            <span className="text-xs text-stone-500">Or enter your restaurant Admin, Kitchen, or Staff email above.</span>
-          </div>
-        </div>
       </div>
     </div>
   );
