@@ -27,7 +27,7 @@ cp .env.example .env
 cp .env.example .env
 ```
 
-### 3. Install dependencies & seed demo data
+### 3. Install dependencies & create Super Admin
 
 ```bash
 cd server
@@ -46,15 +46,8 @@ npm run dev
 
 Open `http://localhost:5173`.
 
-## Demo Credentials (after `npm run seed`)
-
-Restaurant: **Cozzy Garden** (`slug: cozzy-garden`)
-
-| Role        | Email                      | Password      | Route          |
-| ----------- | -------------------------- | ------------- | -------------- |
-| Super Admin | `superadmin@merotable.com` | `Super@123`   | `/super-admin` |
-| Admin       | `admin@cozzygarden.com`    | `Admin@123`   | `/admin`       |
-| Kitchen     | `kitchen@cozzygarden.com`  | `Kitchen@123` | `/kitchen`     |
-| Staff       | `staff@cozzygarden.com`    | `Staff@123`   | `/staff`       |
-
-Customer QR links for all 5 seeded tables are printed by `npm run seed` and are also accessible from the Landing Page (`Try the customer demo`) or **Admin → Tables & QR**.
+## Initial Setup
+1. Sign in at `/super-admin` with `superadmin@merotable.com` / `Super@123`.
+2. Create a restaurant and its Admin account.
+3. Sign in at `/admin` to add tables (auto-generating scannable QR codes), menu items, and kitchen/staff team accounts.
+4. Guests scan any table QR code to open the zero-login menu directly at `/r/:slug/t/:qrToken`.

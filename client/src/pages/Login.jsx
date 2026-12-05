@@ -7,9 +7,6 @@ import { useAuthStore } from '../store/authStore.js';
 import { ROLE_HOME } from '../lib/format.js';
 
 const DEMO = [
-  { role: 'admin', label: 'Admin', email: 'admin@cozzygarden.com', password: 'Admin@123' },
-  { role: 'kitchen', label: 'Kitchen', email: 'kitchen@cozzygarden.com', password: 'Kitchen@123' },
-  { role: 'staff', label: 'Staff', email: 'staff@cozzygarden.com', password: 'Staff@123' },
   { role: 'superadmin', label: 'Super Admin', email: 'superadmin@merotable.com', password: 'Super@123' },
 ];
 
@@ -99,8 +96,8 @@ export default function Login() {
         </form>
 
         <div className="mt-5 rounded-2xl border border-dashed border-amber-300 bg-amber-50/60 p-4">
-          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-amber-700">Demo accounts (after running the seed)</p>
-          <div className="flex flex-wrap gap-2">
+          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-amber-700">Platform access</p>
+          <div className="flex flex-wrap items-center gap-2">
             {DEMO.map((d) => (
               <button
                 key={d.role}
@@ -111,9 +108,10 @@ export default function Login() {
                 }}
                 className="rounded-full border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
               >
-                {d.label}
+                Fill {d.label}
               </button>
             ))}
+            <span className="text-xs text-stone-500">Or enter your restaurant Admin, Kitchen, or Staff email above.</span>
           </div>
         </div>
       </div>

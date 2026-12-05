@@ -35,14 +35,14 @@ export default function Landing() {
       const { data } = await api.get('/public/demo');
       navigate(data.path);
     } catch (err) {
-      toast.error(errMsg(err, 'Could not open the demo. Is the server running and seeded?'));
+      toast.error(errMsg(err, 'No restaurant tables are set up yet. Sign in to Admin to add a table.'));
     } finally {
       setLoading(false);
     }
   };
 
   const demos = [
-    { icon: Smartphone, title: 'Customer QR Menu', text: 'Table 1 at Cozzy Garden', color: 'from-amber-400 to-amber-600', onClick: openCustomerDemo },
+    { icon: Smartphone, title: 'Customer QR Menu', text: 'Scan & order — no login', color: 'from-amber-400 to-amber-600', onClick: openCustomerDemo },
     { icon: ChefHat, title: 'Kitchen Display', text: 'Chef login', color: 'from-orange-400 to-red-500', to: '/login?role=kitchen' },
     { icon: ConciergeBell, title: 'Staff Dashboard', text: 'Waiter login', color: 'from-emerald-400 to-emerald-600', to: '/login?role=staff' },
     { icon: LayoutDashboard, title: 'Admin Panel', text: 'Owner login', color: 'from-stone-600 to-stone-800', to: '/login?role=admin' },
@@ -76,8 +76,8 @@ export default function Landing() {
       </section>
 
       <section className="mx-auto max-w-6xl px-5 pb-16">
-        <h2 className="mb-1 text-center text-2xl font-bold text-stone-900">Jump into the live demo</h2>
-        <p className="mb-8 text-center text-stone-500">Run the seed script first, then open every role in its own tab.</p>
+        <h2 className="mb-1 text-center text-2xl font-bold text-stone-900">Quick access by role</h2>
+        <p className="mb-8 text-center text-stone-500">Open each role in its own browser tab to see live updates across the restaurant.</p>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {demos.map(({ icon: Icon, title, text, color, to, onClick }) => {
             const inner = (

@@ -45,14 +45,16 @@ const restaurantView = (r) => ({
 
 const tableView = (t) => ({ id: t._id, tableNumber: t.tableNumber, status: t.status, sessionId: t.activeSessionId });
 
-// Landing-page helper: link to the first table of the demo restaurant (seeded by seed.js).
+// Landing-page helper: link to the first available table of an active restaurant.
 router.get(
   '/demo',
   asyncHandler(async (req, res) => {
-    const restaurant = await Restaurant.findOne({ slug: 'cozzy-garden' }).lean();
-    const table = restaurant && (await Table.findOne({ restaurantId: restaurant._id }).sort({ createdAt: 1 }).lean());
-    if (!table) throw new HttpError(404, 'Demo restaurant not seeded. Run `npm run seed` in /server.');
-    res.json({ path: `/r/${restaurant.slug}/t/${table.qrToken}` });
+    const restaurants = await Restaurant.find({ subscriptionStatus: 'active' }).sort({ createdAt: 1 }).lean();
+    for (const restaurant of restaurants) {
+      const table = await Table.findOne({ restaurantId: restaurant._id }).sort({ createdAt: 1 }).lean();
+      if (table) return res.json({ path: `/r/${restaurant.slug}/t/${table.qrToken}` });
+    }
+    throw new HttpError(404, 'No active restaurant tables exist yet. Add a table in the Admin panel first.');
   })
 );
 
