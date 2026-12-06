@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Building2, Plus, Power } from 'lucide-react';
+import { Building2, Inbox, Plus, Power, Trash2 } from 'lucide-react';
 import DashboardLayout from '../../components/DashboardLayout.jsx';
 import Modal, { ConfirmDialog } from '../../components/Modal.jsx';
 import { EmptyState, Spinner, StatusBadge } from '../../components/ui.jsx';
 import api, { errMsg } from '../../lib/api.js';
 import { toast } from '../../store/toastStore.js';
-import { upsertById } from '../../lib/format.js';
+import { removeById, upsertById } from '../../lib/format.js';
 
 const EMPTY = { name: '', slug: '', currency: 'NPR', taxPercent: 13, adminName: '', adminEmail: '', adminPassword: '' };
 
 export default function SuperAdmin() {
   const [restaurants, setRestaurants] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [activeRequestId, setActiveRequestId] = useState('');
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY);
@@ -21,8 +23,9 @@ export default function SuperAdmin() {
 
   const load = useCallback(async () => {
     try {
-      const { data } = await api.get('/superadmin/restaurants');
-      setRestaurants(data.restaurants);
+      const [resR, resReq] = await Promise.all([api.get('/superadmin/restaurants'), api.get('/superadmin/requests')]);
+      setRestaurants(resR.data.restaurants);
+      setRequests(resReq.data.requests);
     } catch (err) {
       toast.error(errMsg(err));
     } finally {
@@ -42,6 +45,10 @@ export default function SuperAdmin() {
     setError('');
     try {
       await api.post('/superadmin/restaurants', { ...form, taxPercent: Number(form.taxPercent) });
+      if (activeRequestId) {
+        await api.delete(`/superadmin/requests/${activeRequestId}`).catch(() => {});
+        setActiveRequestId('');
+      }
       toast.success(`${form.name} created`);
       setOpen(false);
       setForm(EMPTY);
@@ -74,18 +81,70 @@ export default function SuperAdmin() {
     else applyStatus(r, next);
   };
 
+  const dismissRequest = async (id) => {
+    try {
+      await api.delete(`/superadmin/requests/${id}`);
+      setRequests((prev) => removeById(prev, id));
+      toast.info('Request dismissed');
+    } catch (err) {
+      toast.error(errMsg(err));
+    }
+  };
+
+  const prefillFromRequest = (req) => {
+    setError('');
+    setActiveRequestId(req._id);
+    setForm({ ...EMPTY, name: req.businessName, adminName: req.contactName, adminEmail: req.email });
+    setOpen(true);
+  };
+
   return (
     <DashboardLayout
       title="Platform admin"
       nav={[{ key: 'restaurants', label: 'Restaurants', icon: Building2, to: '/super-admin' }]}
       showSound={false}
     >
+      {requests.length > 0 && (
+        <section className="mb-6 space-y-3">
+          <h2 className="flex items-center gap-2 text-base font-bold text-stone-900">
+            <Inbox size={18} className="text-amber-500" /> Incoming Client &amp; Kitchen Requests
+            <span className="badge bg-amber-500 text-white">{requests.length}</span>
+          </h2>
+          <div className="card divide-y divide-amber-100 border-amber-300 bg-amber-50/40">
+            {requests.map((req) => (
+              <div key={req._id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="font-bold text-stone-900">{req.businessName}</p>
+                    <span className="badge bg-white capitalize text-stone-600 ring-1 ring-stone-200">{req.type}</span>
+                  </div>
+                  <p className="text-xs text-stone-600">
+                    {req.contactName} · {req.email}{req.phone ? ` · ${req.phone}` : ''}
+                  </p>
+                  {req.notes && <p className="mt-0.5 text-xs text-stone-500">{req.notes}</p>}
+                </div>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => prefillFromRequest(req)} className="btn-primary !px-3 !py-1.5 text-xs">
+                    <Plus size={14} /> Create account
+                  </button>
+                  <button type="button" onClick={() => dismissRequest(req._id)} className="btn-danger !px-3 !py-1.5 text-xs">
+                    <Trash2 size={14} /> Dismiss
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <div className="mb-5 flex items-center justify-between">
         <p className="text-sm text-stone-500">{restaurants.length} restaurants on the platform</p>
         <button
           className="btn-primary"
           onClick={() => {
             setError('');
+            setActiveRequestId('');
+            setForm(EMPTY);
             setOpen(true);
           }}
         >

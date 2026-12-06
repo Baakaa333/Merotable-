@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import Restaurant from '../models/Restaurant.js';
 import Table from '../models/Table.js';
 import User from '../models/User.js';
+import OnboardingRequest from '../models/OnboardingRequest.js';
 import { asyncHandler, HttpError, isValidObjectId, slugify } from '../utils/helpers.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 
@@ -77,6 +78,23 @@ router.patch(
     const restaurant = await Restaurant.findByIdAndUpdate(req.params.id, { subscriptionStatus: status }, { new: true }).lean();
     if (!restaurant) throw new HttpError(404, 'Restaurant not found');
     res.json({ restaurant });
+  })
+);
+
+router.get(
+  '/requests',
+  asyncHandler(async (req, res) => {
+    const requests = await OnboardingRequest.find().sort({ createdAt: -1 }).lean();
+    res.json({ requests });
+  })
+);
+
+router.delete(
+  '/requests/:id',
+  asyncHandler(async (req, res) => {
+    if (!isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid request id');
+    await OnboardingRequest.findByIdAndDelete(req.params.id);
+    res.json({ success: true });
   })
 );
 

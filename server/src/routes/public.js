@@ -4,6 +4,7 @@ import Table from '../models/Table.js';
 import MenuItem from '../models/MenuItem.js';
 import Order from '../models/Order.js';
 import StaffCall from '../models/StaffCall.js';
+import OnboardingRequest from '../models/OnboardingRequest.js';
 import { asyncHandler, HttpError, isValidObjectId } from '../utils/helpers.js';
 import { resolveUserFromToken } from '../middleware/auth.js';
 import { requireActiveSubscription } from '../middleware/errors.js';
@@ -56,6 +57,29 @@ router.get(
       if (table) return res.json({ path: `/r/${restaurant.slug}/t/${table.qrToken}` });
     }
     throw new HttpError(404, 'No active restaurant tables exist yet. Add a table in the Admin panel first.');
+  })
+);
+
+// Public landing-page inquiry: prospective restaurant client or kitchen requesting onboarding.
+router.post(
+  '/onboarding-requests',
+  asyncHandler(async (req, res) => {
+    const type = req.body.type === 'kitchen' ? 'kitchen' : 'client';
+    const businessName = String(req.body.businessName || '').trim();
+    const contactName = String(req.body.contactName || '').trim();
+    const email = String(req.body.email || '').toLowerCase().trim();
+    const phone = String(req.body.phone || '').trim().slice(0, 40);
+    const notes = String(req.body.notes || '').trim().slice(0, 400);
+
+    if (!businessName) throw new HttpError(400, type === 'kitchen' ? 'Kitchen name is required' : 'Restaurant / client name is required');
+    if (!contactName) throw new HttpError(400, 'Contact name is required');
+    if (!/^\S+@\S+\.\S+$/.test(email)) throw new HttpError(400, 'Enter a valid email address');
+
+    const request = await OnboardingRequest.create({ type, businessName, contactName, email, phone, notes });
+    res.status(201).json({
+      request,
+      message: 'Request submitted! Our Super Admin team will review and set up your account shortly.',
+    });
   })
 );
 
