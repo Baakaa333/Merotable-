@@ -51,7 +51,8 @@ export default function Landing() {
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <Logo />
         <nav className="flex items-center gap-2">
-          <Link to="/login" className="btn-primary">Sign in</Link>
+          <Link to="/login" className="btn-ghost">Sign in</Link>
+          <Link to="/signup" className="btn-primary">Sign up</Link>
         </nav>
       </header>
 

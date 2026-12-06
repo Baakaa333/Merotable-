@@ -1,8 +1,10 @@
+import crypto from 'crypto';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
 import Restaurant from '../models/Restaurant.js';
-import { asyncHandler } from '../utils/helpers.js';
+import { env } from '../config/env.js';
+import { asyncHandler, HttpError, slugify } from '../utils/helpers.js';
 import { authenticate, signToken } from '../middleware/auth.js';
 
 const router = Router();
@@ -27,6 +29,8 @@ const publicUser = (u) => ({
   restaurantId: u.restaurantId,
 });
 
+const hashResetCode = (code) => crypto.createHash('sha256').update(String(code)).digest('hex');
+
 router.post(
   '/login',
   asyncHandler(async (req, res) => {
@@ -40,6 +44,115 @@ router.post(
 
     const restaurant = user.restaurantId ? await Restaurant.findById(user.restaurantId).lean() : null;
     res.json({ token: signToken(user), user: publicUser(user), restaurant: publicRestaurant(restaurant) });
+  })
+);
+
+// Self-serve restaurant owner sign-up: creates a new Restaurant tenant + its Admin user.
+router.post(
+  '/register',
+  asyncHandler(async (req, res) => {
+    const restaurantName = String(req.body.restaurantName || '').trim();
+    const name = String(req.body.name || '').trim();
+    const email = String(req.body.email || '').toLowerCase().trim();
+    const password = String(req.body.password || '');
+    const currency = String(req.body.currency || 'NPR').trim().toUpperCase();
+    const taxPercent = Number(req.body.taxPercent ?? 13);
+
+    if (!restaurantName) throw new HttpError(400, 'Restaurant name is required');
+    if (!name) throw new HttpError(400, 'Your name is required');
+    if (!/^\S+@\S+\.\S+$/.test(email)) throw new HttpError(400, 'Enter a valid email address');
+    if (password.length < 6) throw new HttpError(400, 'Password must be at least 6 characters');
+    if (!Number.isFinite(taxPercent) || taxPercent < 0 || taxPercent > 100) throw new HttpError(400, 'Tax must be between 0 and 100');
+
+    if (await User.exists({ email })) throw new HttpError(409, 'An account with that email already exists');
+
+    let baseSlug = slugify(restaurantName) || 'restaurant';
+    let slug = baseSlug;
+    if (await Restaurant.exists({ slug })) {
+      slug = `${baseSlug}-${crypto.randomBytes(2).toString('hex')}`;
+    }
+
+    const restaurant = await Restaurant.create({ name: restaurantName, slug, currency, taxPercent });
+    let user;
+    try {
+      user = await User.create({
+        restaurantId: restaurant._id,
+        name,
+        email,
+        role: 'admin',
+        passwordHash: await bcrypt.hash(password, 10),
+      });
+    } catch (err) {
+      await restaurant.deleteOne();
+      throw err;
+    }
+
+    res.status(201).json({
+      token: signToken(user),
+      user: publicUser(user),
+      restaurant: publicRestaurant(restaurant),
+    });
+  })
+);
+
+// Step 1 of forgot password: issue a 6-digit reset code (valid 15 minutes).
+router.post(
+  '/forgot-password',
+  asyncHandler(async (req, res) => {
+    const email = String(req.body.email || '').toLowerCase().trim();
+    if (!/^\S+@\S+\.\S+$/.test(email)) throw new HttpError(400, 'Enter a valid email address');
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      // Do not leak account existence in production; in dev return a clear hint.
+      if (env.nodeEnv !== 'production') {
+        throw new HttpError(404, 'No account found with that email address');
+      }
+      return res.json({ message: 'If an account exists for that email, a reset code has been sent.' });
+    }
+
+    const code = String(crypto.randomInt(100000, 999999));
+    user.resetCodeHash = hashResetCode(code);
+    user.resetCodeExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
+    await user.save();
+
+    console.log(`[Password Reset] Code for ${user.email}: ${code} (expires in 15m)`);
+
+    const response = { message: 'Reset code generated. Enter the 6-digit code below to set a new password.' };
+    if (env.nodeEnv !== 'production') response.devResetCode = code;
+    res.json(response);
+  })
+);
+
+// Step 2 of forgot password: verify 6-digit code and set new password.
+router.post(
+  '/reset-password',
+  asyncHandler(async (req, res) => {
+    const email = String(req.body.email || '').toLowerCase().trim();
+    const code = String(req.body.code || '').trim();
+    const newPassword = String(req.body.newPassword || '');
+
+    if (!/^\S+@\S+\.\S+$/.test(email)) throw new HttpError(400, 'Enter a valid email address');
+    if (!/^\d{6}$/.test(code)) throw new HttpError(400, 'Enter the 6-digit reset code');
+    if (newPassword.length < 6) throw new HttpError(400, 'New password must be at least 6 characters');
+
+    const user = await User.findOne({ email });
+    if (
+      !user ||
+      !user.resetCodeHash ||
+      !user.resetCodeExpiresAt ||
+      user.resetCodeExpiresAt.getTime() < Date.now() ||
+      user.resetCodeHash !== hashResetCode(code)
+    ) {
+      throw new HttpError(400, 'Invalid or expired reset code');
+    }
+
+    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    user.resetCodeHash = null;
+    user.resetCodeExpiresAt = null;
+    await user.save();
+
+    res.json({ message: 'Password updated successfully. You can now sign in.' });
   })
 );
 

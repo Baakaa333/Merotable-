@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, LogIn, LogOut } from 'lucide-react';
+import { ArrowRight, KeyRound, LogIn, LogOut, UserPlus } from 'lucide-react';
 import Logo from '../components/Logo.jsx';
 import api, { errMsg } from '../lib/api.js';
 import { useAuthStore } from '../store/authStore.js';
@@ -11,7 +11,7 @@ export default function Login() {
   const navigate = useNavigate();
   const { token, user, setSession, logout } = useAuthStore();
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(location.state?.email || '');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -40,15 +40,16 @@ export default function Login() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-amber-50 via-white to-emerald-50 px-4 py-10">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-amber-50 via-cream to-stone-100 px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-6 flex justify-center">
           <Logo size="lg" />
         </div>
+
         <form onSubmit={submit} className="card space-y-4 p-6 sm:p-8">
           <div>
-            <h2 className="text-xl font-bold text-stone-900">Sign in</h2>
-            <p className="text-sm text-stone-500">Enter your email and password to access your dashboard.</p>
+            <h2 className="text-2xl font-bold text-stone-900">Welcome back</h2>
+            <p className="mt-1 text-sm text-stone-500">Sign in to your MeroTable account.</p>
           </div>
 
           {token && user && (
@@ -71,16 +72,29 @@ export default function Login() {
 
           <div>
             <label className="label" htmlFor="email">Email</label>
-            <input id="email" type="email" required autoComplete="username" className="input" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input id="email" type="email" required autoComplete="username" placeholder="you@restaurant.com" className="input" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
+
           <div>
             <label className="label" htmlFor="password">Password</label>
-            <input id="password" type="password" required autoComplete="current-password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <input id="password" type="password" required autoComplete="current-password" placeholder="••••••••" className="input" value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
-          <button type="submit" disabled={loading} className="btn-primary w-full">
+
+          <button type="submit" disabled={loading} className="btn-primary w-full py-3">
             <LogIn size={18} /> {loading ? 'Signing in…' : 'Sign in'}
           </button>
+
+          <Link to="/forgot-password" state={{ email }} className="btn-secondary w-full">
+            <KeyRound size={16} /> Forgot password?
+          </Link>
         </form>
+
+        <div className="mt-5 flex items-center justify-between rounded-2xl border border-stone-200 bg-white/80 px-5 py-4 text-sm">
+          <span className="text-stone-600">New restaurant on MeroTable?</span>
+          <Link to="/signup" className="inline-flex items-center gap-1.5 font-bold text-emerald-700 hover:text-emerald-800">
+            <UserPlus size={16} /> Sign up
+          </Link>
+        </div>
       </div>
     </div>
   );
