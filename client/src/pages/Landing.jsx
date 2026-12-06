@@ -1,19 +1,41 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
   Bell,
-  CheckCircle2,
   ChefHat,
+  Facebook,
+  Instagram,
+  MessageCircle,
   QrCode,
-  Send,
   ShieldCheck,
   Store,
   Zap,
 } from 'lucide-react';
 import Logo from '../components/Logo.jsx';
-import api, { errMsg } from '../lib/api.js';
-import { toast } from '../store/toastStore.js';
+
+/* --------------------------------------------------------------------------
+ * EDIT YOUR CLIENTS, KITCHENS & SOCIAL LINKS DIRECTLY BELOW
+ * -------------------------------------------------------------------------- */
+const CLIENTS = [
+  { name: 'Brewkul', subtitle: 'Café & Dining', location: 'Nepal' },
+  // Add more restaurant clients here:
+  // { name: 'Restaurant Name', subtitle: 'Fine Dining', location: 'Kathmandu' },
+];
+
+const KITCHENS = [
+  { name: 'Brewkul Kitchen', subtitle: 'Live KDS & Bar Station', location: 'Nepal' },
+  // Add more kitchens here:
+  // { name: 'Central Cloud Kitchen', subtitle: 'Multi-station KDS', location: 'Lalitpur' },
+];
+
+const SOCIAL_LINKS = {
+  whatsappNumber: '+977 98XXXXXXXX', // Put your WhatsApp number here
+  whatsappUrl: 'https://wa.me/9779800000000', // Put your WhatsApp link (digits only after wa.me/)
+  instagramHandle: '@merotable', // Put your Instagram handle here
+  instagramUrl: 'https://instagram.com/merotable', // Put your Instagram profile URL here
+  facebookName: 'MeroTable', // Put your Facebook page name here
+  facebookUrl: 'https://facebook.com/merotable', // Put your Facebook page URL here
+};
+/* -------------------------------------------------------------------------- */
 
 const FEATURES = [
   { icon: QrCode, title: 'Scan & order', text: 'Guests scan the table QR and order from a clean mobile menu. No app, no compulsory login.' },
@@ -24,94 +46,12 @@ const FEATURES = [
   { icon: Store, title: 'Built for hospitality', text: 'Onboard restaurants and kitchens in seconds, each with its own team, tables, QR cards, and menu.' },
 ];
 
-const EMPTY = { businessName: '', contactName: '', email: '', phone: '', notes: '' };
-
-function OnboardingCard({ type, icon: Icon, title, subtitle, businessLabel, businessPlaceholder, accent, buttonCls }) {
-  const [form, setForm] = useState(EMPTY);
-  const [saving, setSaving] = useState(false);
-  const [done, setDone] = useState(false);
-  const [error, setError] = useState('');
-
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setSaving(true);
-    setError('');
-    try {
-      const { data } = await api.post('/public/onboarding-requests', { type, ...form });
-      setDone(true);
-      setForm(EMPTY);
-      toast.success(data.message);
-    } catch (err) {
-      setError(errMsg(err, 'Could not submit request'));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="card flex flex-col p-6">
-      <div className="mb-4 flex items-center gap-3">
-        <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${accent} text-white shadow`}>
-          <Icon size={24} />
-        </span>
-        <div>
-          <h3 className="text-lg font-bold text-stone-900">{title}</h3>
-          <p className="text-xs text-stone-500">{subtitle}</p>
-        </div>
-      </div>
-
-      {done ? (
-        <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center">
-          <CheckCircle2 size={32} className="mb-2 text-emerald-600" />
-          <p className="font-bold text-emerald-900">Request submitted!</p>
-          <p className="mt-1 text-xs text-emerald-700">Our team will set up your workspace and send your login credentials.</p>
-          <button type="button" onClick={() => setDone(false)} className="btn-secondary mt-4 !py-1.5 text-xs">
-            Add another
-          </button>
-        </div>
-      ) : (
-        <form onSubmit={submit} className="space-y-3">
-          {error && <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">{error}</div>}
-          <div>
-            <label className="label">{businessLabel}</label>
-            <input required className="input" placeholder={businessPlaceholder} value={form.businessName} onChange={set('businessName')} />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="label">Contact name</label>
-              <input required className="input" placeholder="Your full name" value={form.contactName} onChange={set('contactName')} />
-            </div>
-            <div>
-              <label className="label">Phone (optional)</label>
-              <input className="input" placeholder="+977 98…" value={form.phone} onChange={set('phone')} />
-            </div>
-          </div>
-          <div>
-            <label className="label">Email</label>
-            <input required type="email" className="input" placeholder="you@restaurant.com" value={form.email} onChange={set('email')} />
-          </div>
-          <div>
-            <label className="label">Details (optional)</label>
-            <input className="input" placeholder="Number of tables, kitchen stations, or notes" value={form.notes} onChange={set('notes')} />
-          </div>
-          <button type="submit" disabled={saving} className={`${buttonCls} w-full py-2.5`}>
-            <Send size={16} /> {saving ? 'Submitting…' : title}
-          </button>
-        </form>
-      )}
-    </div>
-  );
-}
-
 export default function Landing() {
   return (
     <div className="min-h-screen bg-cream">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <Logo />
         <nav className="flex items-center gap-2">
-          <a href="#onboard" className="btn-ghost hidden sm:inline-flex">Add client or kitchen</a>
           <Link to="/login" className="btn-primary">Sign in</Link>
         </nav>
       </header>
@@ -126,39 +66,60 @@ export default function Landing() {
           one step ahead — all in one multi-tenant platform for restaurants and cafés.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <a href="#onboard" className="btn-primary px-6 py-3 text-base">
-            Add your restaurant or kitchen <ArrowRight size={18} />
-          </a>
-          <Link to="/login" className="btn-secondary px-6 py-3 text-base">Sign in</Link>
+          <Link to="/login" className="btn-primary px-6 py-3 text-base">Sign in</Link>
         </div>
       </section>
 
-      <section id="onboard" className="mx-auto max-w-5xl px-5 pb-16">
-        <h2 className="mb-1 text-center text-2xl font-bold text-stone-900">Add a Client or Kitchen</h2>
-        <p className="mb-8 text-center text-stone-500">
-          Register a new restaurant client or kitchen workspace — our team will activate your account right away.
-        </p>
-        <div className="grid gap-6 md:grid-cols-2">
-          <OnboardingCard
-            type="client"
-            icon={Store}
-            title="Add a Client"
-            subtitle="For restaurants, cafés, bars & dining rooms"
-            businessLabel="Restaurant / Client name"
-            businessPlaceholder="e.g. Himalayan Bistro"
-            accent="from-amber-400 to-amber-600"
-            buttonCls="btn-primary"
-          />
-          <OnboardingCard
-            type="kitchen"
-            icon={ChefHat}
-            title="Add a Kitchen"
-            subtitle="For cloud kitchens, central kitchens & food courts"
-            businessLabel="Kitchen name"
-            businessPlaceholder="e.g. Central Cloud Kitchen"
-            accent="from-emerald-500 to-emerald-700"
-            buttonCls="btn-success"
-          />
+      {/* Clients & Kitchens Showcase (edit CLIENTS & KITCHENS arrays at the top of Landing.jsx) */}
+      <section className="mx-auto max-w-6xl space-y-12 px-5 pb-16">
+        <div>
+          <div className="mb-5 flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+              <Store size={18} />
+            </span>
+            <div>
+              <h2 className="text-xl font-bold text-stone-900">Our Clients</h2>
+              <p className="text-xs text-stone-500">Restaurants and cafés powered by MeroTable</p>
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {CLIENTS.map((c) => (
+              <div key={c.name} className="card flex items-center gap-3.5 p-5">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 font-display text-lg font-bold text-white shadow-sm">
+                  {c.name.charAt(0).toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate font-bold text-stone-900">{c.name}</p>
+                  <p className="truncate text-xs text-stone-500">{c.subtitle}{c.location ? ` · ${c.location}` : ''}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div>
+          <div className="mb-5 flex items-center gap-2.5">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+              <ChefHat size={18} />
+            </span>
+            <div>
+              <h2 className="text-xl font-bold text-stone-900">Partner Kitchens</h2>
+              <p className="text-xs text-stone-500">Live kitchens running on MeroTable KDS</p>
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {KITCHENS.map((k) => (
+              <div key={k.name} className="card flex items-center gap-3.5 p-5">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-emerald-700 text-white shadow-sm">
+                  <ChefHat size={20} />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate font-bold text-stone-900">{k.name}</p>
+                  <p className="truncate text-xs text-stone-500">{k.subtitle}{k.location ? ` · ${k.location}` : ''}</p>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -179,8 +140,45 @@ export default function Landing() {
         </div>
       </section>
 
-      <footer className="mx-auto max-w-6xl px-5 py-8 text-center text-sm text-stone-400">
-        © {new Date().getFullYear()} MeroTable — made for restaurants that love their guests.
+      <footer className="border-t border-stone-200 bg-stone-900 text-stone-300">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 px-5 py-10 sm:flex-row">
+          <div className="text-center sm:text-left">
+            <Logo dark />
+            <p className="mt-2 text-xs text-stone-400">
+              © {new Date().getFullYear()} MeroTable — made for restaurants that love their guests.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <a
+              href={SOCIAL_LINKS.whatsappUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-600"
+            >
+              <MessageCircle size={16} />
+              <span>WhatsApp: {SOCIAL_LINKS.whatsappNumber}</span>
+            </a>
+            <a
+              href={SOCIAL_LINKS.instagramUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-pink-600"
+            >
+              <Instagram size={16} />
+              <span>{SOCIAL_LINKS.instagramHandle}</span>
+            </a>
+            <a
+              href={SOCIAL_LINKS.facebookUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-blue-600"
+            >
+              <Facebook size={16} />
+              <span>{SOCIAL_LINKS.facebookName}</span>
+            </a>
+          </div>
+        </div>
       </footer>
     </div>
   );
