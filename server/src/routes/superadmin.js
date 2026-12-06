@@ -4,6 +4,7 @@ import Restaurant from '../models/Restaurant.js';
 import Table from '../models/Table.js';
 import User from '../models/User.js';
 import OnboardingRequest from '../models/OnboardingRequest.js';
+import SiteConfig, { getOrCreateSiteConfig } from '../models/SiteConfig.js';
 import { asyncHandler, HttpError, isValidObjectId, slugify } from '../utils/helpers.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
 
@@ -95,6 +96,56 @@ router.delete(
     if (!isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid request id');
     await OnboardingRequest.findByIdAndDelete(req.params.id);
     res.json({ success: true });
+  })
+);
+
+/* ------------------------ Website Control Panel ------------------------ */
+router.get(
+  '/site-config',
+  asyncHandler(async (req, res) => {
+    const config = await getOrCreateSiteConfig();
+    res.json({ config });
+  })
+);
+
+router.put(
+  '/site-config',
+  asyncHandler(async (req, res) => {
+    const b = req.body || {};
+    const cleanList = (arr) =>
+      (Array.isArray(arr) ? arr : [])
+        .map((x) => ({
+          name: String(x?.name || '').trim(),
+          subtitle: String(x?.subtitle || '').trim(),
+          location: String(x?.location || '').trim(),
+        }))
+        .filter((x) => x.name);
+
+    const update = {
+      heroBadge: String(b.heroBadge || '').trim(),
+      heroTitle: String(b.heroTitle || '').trim() || 'Every table,',
+      heroHighlight: String(b.heroHighlight || '').trim() || 'perfectly served.',
+      heroSubtitle: String(b.heroSubtitle || '').trim(),
+      aboutTitle: String(b.aboutTitle || '').trim() || 'Built in Itahari for modern hospitality',
+      aboutLocation: String(b.aboutLocation || '').trim() || 'Itahari, Sunsari, Nepal',
+      aboutDescription: String(b.aboutDescription || '').trim(),
+      clients: cleanList(b.clients),
+      kitchens: cleanList(b.kitchens),
+      contact: {
+        whatsappNumber: String(b.contact?.whatsappNumber || '').trim(),
+        whatsappUrl: String(b.contact?.whatsappUrl || '').trim(),
+        instagramHandle: String(b.contact?.instagramHandle || '').trim(),
+        instagramUrl: String(b.contact?.instagramUrl || '').trim(),
+        facebookName: String(b.contact?.facebookName || '').trim(),
+        facebookUrl: String(b.contact?.facebookUrl || '').trim(),
+        email: String(b.contact?.email || '').trim(),
+        location: String(b.contact?.location || '').trim(),
+      },
+      footerNote: String(b.footerNote || '').trim(),
+    };
+
+    const config = await SiteConfig.findOneAndUpdate({ key: 'main' }, update, { new: true, upsert: true }).lean();
+    res.json({ config });
   })
 );
 

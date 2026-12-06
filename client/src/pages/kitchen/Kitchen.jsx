@@ -43,10 +43,7 @@ function Ticket({ order, now, busy, onAdvance }) {
           <li key={i} className="flex gap-3">
             <span className="flex h-7 min-w-7 items-center justify-center rounded-lg bg-stone-900 px-1.5 text-sm font-extrabold text-white">{it.quantity}</span>
             <div className="min-w-0">
-              <p className="font-bold leading-tight text-stone-900">
-                {it.name}
-                {it.station === 'bar' && <span className="badge ml-2 bg-sky-100 !px-1.5 !py-0 text-[10px] text-sky-700">BAR</span>}
-              </p>
+              <p className="font-bold leading-tight text-stone-900">{it.name}</p>
               {it.notes && <p className="mt-0.5 rounded bg-amber-50 px-1.5 py-0.5 text-sm font-semibold text-amber-800">📝 {it.notes}</p>}
             </div>
           </li>
@@ -130,7 +127,6 @@ export default function Kitchen() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
   const [stockOpen, setStockOpen] = useState(false);
-  const [filter, setFilter] = useState('all');
   const now = useNow(1000);
   const ordersRef = useRef([]);
   ordersRef.current = orders;
@@ -163,6 +159,9 @@ export default function Kitchen() {
       },
       'order:updated': ({ order }) => {
         setOrders((prev) => (ACTIVE.includes(order.status) ? upsertById(prev, order) : removeById(prev, order._id)));
+      },
+      'order:deleted': ({ orderId }) => {
+        setOrders((prev) => removeById(prev, orderId));
       },
       'menu:updated': ({ item }) => {
         setMenu((prev) => (item.isDeleted ? removeById(prev, item._id) : upsertById(prev, item)));
@@ -197,11 +196,10 @@ export default function Kitchen() {
     }
   };
 
-  const visible = useMemo(() => {
-    const sorted = [...orders].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
-    if (filter === 'all') return sorted;
-    return sorted.filter((o) => o.items.some((i) => (i.station || 'kitchen') === filter));
-  }, [orders, filter]);
+  const visible = useMemo(
+    () => [...orders].sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt)),
+    [orders]
+  );
 
   const outCount = menu.filter((m) => !m.isAvailable).length;
   const pendingCount = orders.filter((o) => o.status === 'pending').length;
@@ -222,21 +220,6 @@ export default function Kitchen() {
       }
     >
       <div className="mb-5 flex flex-wrap items-center gap-3">
-        <div className="flex gap-1 rounded-xl bg-stone-200/60 p-1">
-          {[
-            ['all', 'All'],
-            ['kitchen', 'Kitchen'],
-            ['bar', 'Bar'],
-          ].map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => setFilter(key)}
-              className={`rounded-lg px-4 py-1.5 text-sm font-semibold transition ${filter === key ? 'bg-white text-stone-900 shadow' : 'text-stone-500'}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
         <span className="badge bg-stone-200 text-stone-700">{pendingCount} waiting</span>
         <span className="badge bg-amber-100 text-amber-800">{orders.length - pendingCount} preparing</span>
         <button onClick={() => setStockOpen(true)} className="btn-secondary ml-auto lg:hidden">

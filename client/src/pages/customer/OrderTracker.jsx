@@ -51,10 +51,11 @@ function Stepper({ status }) {
 
 export default function OrderTracker({ orders, calls, restaurant }) {
   const money = (n) => formatMoney(n, restaurant.currency);
-  const subtotal = orders.reduce((s, o) => s + o.totalAmount, 0);
-  const tax = Math.round(subtotal * (restaurant.taxPercent / 100) * 100) / 100;
+  const total = orders.reduce((s, o) => s + o.totalAmount, 0);
   const sorted = [...orders].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
   const activeCalls = calls.filter((c) => c.status !== 'resolved');
+  // Aggregate all ordered items across the entire table session (including served items).
+  const allItems = orders.flatMap((o) => o.items.map((it) => ({ ...it, status: o.status })));
 
   return (
     <div className="space-y-4 p-4">
@@ -106,24 +107,25 @@ export default function OrderTracker({ orders, calls, restaurant }) {
       {sorted.length > 0 && (
         <section className="card p-4">
           <h3 className="mb-3 flex items-center gap-2 font-bold text-stone-900">
-            <ReceiptText size={18} className="text-amber-500" /> Running table bill
+            <ReceiptText size={18} className="text-amber-500" /> Table Bill (All Ordered Items)
           </h3>
-          <dl className="space-y-1 text-sm">
-            <div className="flex justify-between text-stone-500">
-              <dt>Subtotal</dt>
-              <dd>{money(subtotal)}</dd>
-            </div>
-            {restaurant.taxPercent > 0 && (
-              <div className="flex justify-between text-stone-500">
-                <dt>Tax ({restaurant.taxPercent}%)</dt>
-                <dd>{money(tax)}</dd>
-              </div>
-            )}
-            <div className="flex justify-between border-t border-stone-100 pt-2 text-lg font-extrabold text-stone-900">
-              <dt>Total</dt>
-              <dd>{money(subtotal + tax)}</dd>
-            </div>
-          </dl>
+          <ul className="mb-3 space-y-1.5 border-b border-dashed border-stone-200 pb-3 text-sm">
+            {allItems.map((it, idx) => (
+              <li key={idx} className="flex justify-between gap-3">
+                <span className="text-stone-700">
+                  <span className="font-bold">{it.quantity}×</span> {it.name}
+                  {it.status === 'served' && (
+                    <span className="ml-1.5 rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700">Served</span>
+                  )}
+                </span>
+                <span className="shrink-0 font-medium text-stone-700">{money(it.price * it.quantity)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="flex justify-between text-lg font-extrabold text-stone-900">
+            <span>Total Amount</span>
+            <span>{money(total)}</span>
+          </div>
           {restaurant.paymentQrUrl && (
             <div className="mt-4 flex flex-col items-center border-t border-dashed border-stone-200 pt-4">
               <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">Scan to pay</p>

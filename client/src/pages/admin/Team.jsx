@@ -89,7 +89,7 @@ export default function Team() {
             <UserPlus size={18} className="text-amber-500" /> Create Staff / Kitchen ID
           </h2>
           <p className="mt-1 text-xs text-stone-500">
-            Staff and Kitchen members can sign in with this email &amp; password (or with Google if this is their Gmail).
+            Staff and Kitchen members sign in at /login using this email and password.
           </p>
         </div>
         {error && <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">{error}</div>}

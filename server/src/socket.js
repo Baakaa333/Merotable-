@@ -83,6 +83,14 @@ export function emitTableDeleted(restaurantId, tableId) {
   emitToStaff(restaurantId, 'table:deleted', { tableId: String(tableId) });
 }
 
+/** Broadcast Start/End of day status to team and all active customer table rooms. */
+export async function emitDayStatusUpdated(restaurantId, payload) {
+  if (!io) return;
+  emitToTeam(restaurantId, 'restaurant:day_updated', payload);
+  const tables = await Table.find({ restaurantId }).select('_id activeSessionId').lean();
+  for (const t of tables) emitToTable(t._id, t.activeSessionId, 'restaurant:day_updated', payload);
+}
+
 /** Sends `session:cleared` to the old room then evicts every socket from it. */
 export async function closeSessionRoom(tableId, sessionId) {
   if (!io) return;

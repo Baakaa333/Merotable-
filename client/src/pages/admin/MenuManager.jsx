@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pencil, Plus, Search, Trash2, UtensilsCrossed } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Camera, ImagePlus, Pencil, Plus, Search, Trash2, UtensilsCrossed, X } from 'lucide-react';
 import api, { errMsg } from '../../lib/api.js';
 import { useAuthStore } from '../../store/authStore.js';
 import { useSocket } from '../../hooks/useSocket.js';
@@ -10,9 +10,66 @@ import { formatMoney, removeById, upsertById } from '../../lib/format.js';
 
 const EMPTY = { name: '', description: '', category: '', price: '', imageUrl: '', isVeg: true, station: 'kitchen' };
 
+/** Resizes & compresses a chosen/captured image file to a lightweight JPEG data URL (max 600px). */
+function compressImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read image file'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image file'));
+      img.onload = () => {
+        const MAX = 600;
+        let { width, height } = img;
+        if (width > MAX || height > MAX) {
+          if (width >= height) {
+            height = Math.round((height * MAX) / width);
+            width = MAX;
+          } else {
+            width = Math.round((width * MAX) / height);
+            height = MAX;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 function ItemForm({ initial, categories, onSubmit, onCancel, saving, error }) {
   const [f, setF] = useState(initial);
+  const [imgBusy, setImgBusy] = useState(false);
+  const [imgError, setImgError] = useState('');
+  const galleryRef = useRef(null);
+  const cameraRef = useRef(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  const handleFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setImgError('Please choose an image file');
+      return;
+    }
+    setImgError('');
+    setImgBusy(true);
+    try {
+      const dataUrl = await compressImageFile(file);
+      setF((prev) => ({ ...prev, imageUrl: dataUrl }));
+    } catch (err) {
+      setImgError(err.message || 'Could not process image');
+    } finally {
+      setImgBusy(false);
+    }
+  };
 
   return (
     <form
@@ -47,34 +104,65 @@ function ItemForm({ initial, categories, onSubmit, onCancel, saving, error }) {
         <textarea rows={2} className="input" placeholder="Short description for guests" value={f.description} onChange={set('description')} />
       </div>
       <div>
-        <label className="label">Image URL (optional)</label>
-        <input type="url" className="input" placeholder="https://…" value={f.imageUrl} onChange={set('imageUrl')} />
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="label">Type</label>
-          <div className="flex gap-1 rounded-xl bg-stone-100 p-1">
-            {[
-              [true, 'Veg'],
-              [false, 'Non-veg'],
-            ].map(([val, label]) => (
-              <button
-                type="button"
-                key={label}
-                onClick={() => setF({ ...f, isVeg: val })}
-                className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold ${f.isVeg === val ? 'bg-white shadow' : 'text-stone-500'}`}
-              >
-                <VegBadge isVeg={val} /> {label}
+        <label className="label">Food / Drink Photo (optional)</label>
+        <input ref={galleryRef} type="file" accept="image/*" className="hidden" onChange={handleFile} />
+        <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={handleFile} />
+
+        {f.imageUrl ? (
+          <div className="flex items-center gap-4 rounded-2xl border border-stone-200 bg-stone-50 p-3">
+            <img src={f.imageUrl} alt="Dish preview" className="h-20 w-20 rounded-xl object-cover shadow-sm" />
+            <div className="flex flex-1 flex-wrap gap-2">
+              <button type="button" disabled={imgBusy} onClick={() => galleryRef.current?.click()} className="btn-secondary !px-3 !py-1.5 text-xs">
+                <ImagePlus size={14} /> Change from Gallery
               </button>
-            ))}
+              <button type="button" disabled={imgBusy} onClick={() => cameraRef.current?.click()} className="btn-secondary !px-3 !py-1.5 text-xs">
+                <Camera size={14} /> Retake Photo
+              </button>
+              <button type="button" onClick={() => setF({ ...f, imageUrl: '' })} className="btn-danger !px-3 !py-1.5 text-xs">
+                <X size={14} /> Remove
+              </button>
+            </div>
           </div>
-        </div>
-        <div>
-          <label className="label">Station</label>
-          <select className="input" value={f.station} onChange={set('station')}>
-            <option value="kitchen">Kitchen</option>
-            <option value="bar">Bar</option>
-          </select>
+        ) : (
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              disabled={imgBusy}
+              onClick={() => galleryRef.current?.click()}
+              className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-stone-200 bg-stone-50/70 px-3 py-5 text-xs font-bold text-stone-700 transition hover:border-amber-400 hover:bg-amber-50/50"
+            >
+              <ImagePlus size={22} className="text-amber-500" />
+              <span>{imgBusy ? 'Processing…' : 'Upload from Gallery'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={imgBusy}
+              onClick={() => cameraRef.current?.click()}
+              className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-stone-200 bg-stone-50/70 px-3 py-5 text-xs font-bold text-stone-700 transition hover:border-emerald-400 hover:bg-emerald-50/50"
+            >
+              <Camera size={22} className="text-emerald-600" />
+              <span>{imgBusy ? 'Processing…' : 'Click a Picture'}</span>
+            </button>
+          </div>
+        )}
+        {imgError && <p className="mt-1.5 text-xs font-semibold text-red-600">{imgError}</p>}
+      </div>
+      <div>
+        <label className="label">Type</label>
+        <div className="flex gap-1 rounded-xl bg-stone-100 p-1">
+          {[
+            [true, 'Veg'],
+            [false, 'Non-veg'],
+          ].map(([val, label]) => (
+            <button
+              type="button"
+              key={label}
+              onClick={() => setF({ ...f, isVeg: val })}
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold ${f.isVeg === val ? 'bg-white shadow' : 'text-stone-500'}`}
+            >
+              <VegBadge isVeg={val} /> {label}
+            </button>
+          ))}
         </div>
       </div>
       <div className="flex justify-end gap-2 pt-2">
@@ -219,9 +307,7 @@ export default function MenuManager() {
                   <VegBadge isVeg={item.isVeg} />
                   <p className={`truncate font-bold ${item.isAvailable ? 'text-stone-900' : 'text-stone-400 line-through'}`}>{item.name}</p>
                 </div>
-                <p className="text-xs text-stone-500">
-                  {item.category} · {item.station === 'bar' ? 'Bar' : 'Kitchen'}
-                </p>
+                <p className="text-xs text-stone-500">{item.category}</p>
               </div>
               <p className="w-24 text-right font-bold text-stone-900">{formatMoney(item.price, currency)}</p>
               <div className="flex w-28 items-center gap-2">

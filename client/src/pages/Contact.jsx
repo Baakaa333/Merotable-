@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -11,17 +11,27 @@ import {
   Send,
 } from 'lucide-react';
 import Logo from '../components/Logo.jsx';
-import { CONTACT_INFO } from '../lib/contact.js';
+import { DEFAULT_SITE_CONFIG } from '../lib/contact.js';
 import api, { errMsg } from '../lib/api.js';
 import { toast } from '../store/toastStore.js';
 
 const EMPTY = { type: 'client', businessName: '', contactName: '', email: '', phone: '', notes: '' };
 
 export default function Contact() {
+  const [site, setSite] = useState(DEFAULT_SITE_CONFIG);
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    api
+      .get('/public/site-config')
+      .then(({ data }) => {
+        if (data?.config) setSite({ ...DEFAULT_SITE_CONFIG, ...data.config, contact: { ...DEFAULT_SITE_CONFIG.contact, ...(data.config.contact || {}) } });
+      })
+      .catch(() => {});
+  }, []);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -41,89 +51,101 @@ export default function Contact() {
     }
   };
 
+  const c = site.contact;
+
   return (
-    <div className="min-h-screen bg-cream">
-      <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
-        <Logo />
-        <nav className="flex items-center gap-2">
-          <Link to="/" className="btn-ghost">
-            <ArrowLeft size={16} /> Home
+    <div className="flex min-h-screen flex-col bg-cream">
+      {/* Clean Header — No Sign In button */}
+      <header className="sticky top-0 z-30 border-b border-stone-200/70 bg-cream/90 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
+          <Logo />
+          <Link to="/" className="btn-secondary !px-4 !py-2">
+            <ArrowLeft size={16} /> Back to Home
           </Link>
-          <Link to="/login" className="btn-primary">Sign in</Link>
-        </nav>
+        </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-5 pb-20 pt-8">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-5 pb-20 pt-10">
         <div className="mb-10 text-center">
-          <span className="badge mb-3 bg-amber-100 text-amber-800">Contact Us</span>
-          <h1 className="font-display text-4xl font-bold text-stone-900 sm:text-5xl">Get in touch with MeroTable</h1>
+          <span className="badge mb-3 border border-amber-200 bg-amber-50 px-3 py-1 text-amber-800">Contact Us</span>
+          <h1 className="font-display text-4xl font-bold text-stone-900 sm:text-5xl">Let’s talk about your tables</h1>
           <p className="mx-auto mt-3 max-w-xl text-stone-600">
-            Want MeroTable for your restaurant, café, or kitchen? Reach us directly on WhatsApp, Instagram, Facebook, or send us a message below.
+            Based in {c.location || 'Itahari, Nepal'}. Reach out directly on WhatsApp, Instagram, Facebook, or drop us a message below.
           </p>
         </div>
 
         <div className="grid gap-6 lg:grid-cols-[1fr_1.25fr]">
           {/* Left column: Direct contact & social channels */}
           <div className="space-y-4">
-            <a
-              href={CONTACT_INFO.whatsappUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="card flex items-center gap-4 p-5 transition hover:border-emerald-300 hover:shadow-md"
-            >
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
-                <MessageCircle size={24} />
-              </span>
-              <div className="min-w-0">
-                <p className="text-xs font-bold uppercase tracking-wide text-stone-400">WhatsApp</p>
-                <p className="truncate text-base font-bold text-stone-900">{CONTACT_INFO.whatsappNumber}</p>
-                <p className="text-xs text-emerald-700">Tap to chat on WhatsApp →</p>
-              </div>
-            </a>
+            {c.whatsappNumber && (
+              <a
+                href={c.whatsappUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="card flex items-center gap-4 p-5 transition hover:border-emerald-300 hover:shadow-md"
+              >
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700">
+                  <MessageCircle size={24} />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-wide text-stone-400">WhatsApp</p>
+                  <p className="truncate text-base font-bold text-stone-900">{c.whatsappNumber}</p>
+                  <p className="text-xs text-emerald-700">Tap to chat on WhatsApp →</p>
+                </div>
+              </a>
+            )}
 
-            <a
-              href={CONTACT_INFO.instagramUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="card flex items-center gap-4 p-5 transition hover:border-pink-300 hover:shadow-md"
-            >
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-pink-100 text-pink-600">
-                <Instagram size={24} />
-              </span>
-              <div className="min-w-0">
-                <p className="text-xs font-bold uppercase tracking-wide text-stone-400">Instagram</p>
-                <p className="truncate text-base font-bold text-stone-900">{CONTACT_INFO.instagramHandle}</p>
-                <p className="text-xs text-pink-600">Follow &amp; message us →</p>
-              </div>
-            </a>
+            {c.instagramHandle && (
+              <a
+                href={c.instagramUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="card flex items-center gap-4 p-5 transition hover:border-pink-300 hover:shadow-md"
+              >
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-pink-100 text-pink-600">
+                  <Instagram size={24} />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-wide text-stone-400">Instagram</p>
+                  <p className="truncate text-base font-bold text-stone-900">{c.instagramHandle}</p>
+                  <p className="text-xs text-pink-600">Follow &amp; message us →</p>
+                </div>
+              </a>
+            )}
 
-            <a
-              href={CONTACT_INFO.facebookUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="card flex items-center gap-4 p-5 transition hover:border-blue-300 hover:shadow-md"
-            >
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-100 text-blue-600">
-                <Facebook size={24} />
-              </span>
-              <div className="min-w-0">
-                <p className="text-xs font-bold uppercase tracking-wide text-stone-400">Facebook</p>
-                <p className="truncate text-base font-bold text-stone-900">{CONTACT_INFO.facebookName}</p>
-                <p className="text-xs text-blue-600">Visit our Facebook page →</p>
-              </div>
-            </a>
+            {c.facebookName && (
+              <a
+                href={c.facebookUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="card flex items-center gap-4 p-5 transition hover:border-blue-300 hover:shadow-md"
+              >
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-100 text-blue-600">
+                  <Facebook size={24} />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-wide text-stone-400">Facebook</p>
+                  <p className="truncate text-base font-bold text-stone-900">{c.facebookName}</p>
+                  <p className="text-xs text-blue-600">Visit our Facebook page →</p>
+                </div>
+              </a>
+            )}
 
             <div className="card space-y-3 p-5 text-sm text-stone-600">
-              <div className="flex items-center gap-3">
-                <Mail size={18} className="shrink-0 text-amber-500" />
-                <a href={`mailto:${CONTACT_INFO.email}`} className="font-semibold text-stone-800 hover:underline">
-                  {CONTACT_INFO.email}
-                </a>
-              </div>
-              <div className="flex items-center gap-3">
-                <MapPin size={18} className="shrink-0 text-amber-500" />
-                <span>{CONTACT_INFO.location}</span>
-              </div>
+              {c.email && (
+                <div className="flex items-center gap-3">
+                  <Mail size={18} className="shrink-0 text-amber-500" />
+                  <a href={`mailto:${c.email}`} className="font-semibold text-stone-800 hover:underline">
+                    {c.email}
+                  </a>
+                </div>
+              )}
+              {c.location && (
+                <div className="flex items-center gap-3">
+                  <MapPin size={18} className="shrink-0 text-amber-500" />
+                  <span>{c.location}</span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -200,6 +222,14 @@ export default function Contact() {
           </div>
         </div>
       </main>
+
+      {/* Minimal Footer — NO brand name and NO logo */}
+      <footer className="border-t border-stone-200 bg-stone-100/80">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-5 py-7 text-xs text-stone-500 sm:flex-row">
+          <p>© {new Date().getFullYear()} · {site.footerNote}</p>
+          <Link to="/" className="font-semibold hover:text-stone-900">Home</Link>
+        </div>
+      </footer>
     </div>
   );
 }

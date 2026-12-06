@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ClipboardList, LayoutGrid, Plus, Receipt, UtensilsCrossed, Wallet } from 'lucide-react';
+import { CalendarCheck2, ClipboardList, LayoutGrid, Plus, Receipt, UtensilsCrossed, Wallet } from 'lucide-react';
 import api, { errMsg } from '../../lib/api.js';
 import { useAuthStore } from '../../store/authStore.js';
 import { useSocket } from '../../hooks/useSocket.js';
@@ -42,7 +42,7 @@ export default function Overview({ onNavigateTab }) {
   const { connected } = useSocket({
     token,
     onConnect: load,
-    events: { 'order:new': load, 'order:updated': load, 'table:updated': load },
+    events: { 'order:new': load, 'order:updated': load, 'order:deleted': load, 'table:updated': load, 'restaurant:day_updated': load },
   });
 
   if (!data) return <Spinner />;
@@ -125,6 +125,53 @@ export default function Overview({ onNavigateTab }) {
                     <td className="px-4 py-3"><StatusBadge status={o.status} /></td>
                     <td className="px-4 py-3 text-right font-bold">{formatMoney(o.totalAmount, currency)}</td>
                     <td className="px-4 py-3 text-right text-stone-500">{formatTime(o.createdAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Daily Closing History — saved whenever End the Day is clicked */}
+      <section>
+        <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-stone-900">
+          <CalendarCheck2 size={18} className="text-emerald-600" /> Daily History (Orders &amp; Revenue)
+        </h2>
+        {(data.dayHistory || []).length === 0 ? (
+          <EmptyState
+            icon={CalendarCheck2}
+            title="No closed days recorded yet"
+            hint="When you click End the Day, that day's total orders and revenue are permanently saved here."
+          />
+        ) : (
+          <div className="card overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left text-sm">
+              <thead className="border-b border-stone-100 text-xs uppercase tracking-wide text-stone-500">
+                <tr>
+                  <th className="px-4 py-3">Date</th>
+                  <th className="px-4 py-3">Service Hours</th>
+                  <th className="px-4 py-3 text-center">Orders</th>
+                  <th className="px-4 py-3 text-center">Items Sold</th>
+                  <th className="px-4 py-3 text-right">Revenue</th>
+                  <th className="px-4 py-3 text-right">Closed By</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                {(data.dayHistory || []).map((d) => (
+                  <tr key={d._id}>
+                    <td className="px-4 py-3 font-bold text-stone-900">
+                      {new Date(d.endedAt).toLocaleDateString()}
+                    </td>
+                    <td className="px-4 py-3 text-stone-500">
+                      {formatTime(d.startedAt)} – {formatTime(d.endedAt)}
+                    </td>
+                    <td className="px-4 py-3 text-center font-bold text-stone-800">{d.totalOrders}</td>
+                    <td className="px-4 py-3 text-center text-stone-600">{d.totalItemsSold || 0}</td>
+                    <td className="px-4 py-3 text-right font-extrabold text-emerald-700">
+                      {formatMoney(d.totalRevenue, currency)}
+                    </td>
+                    <td className="px-4 py-3 text-right text-stone-500">{d.closedByName || '—'}</td>
                   </tr>
                 ))}
               </tbody>

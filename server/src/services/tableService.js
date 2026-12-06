@@ -30,10 +30,9 @@ export async function syncTableStatus(tableId) {
   return table;
 }
 
-export const calcBill = (orders, taxPercent = 0) => {
-  const subtotal = orders.reduce((sum, o) => sum + o.totalAmount, 0);
-  const tax = Math.round(subtotal * (taxPercent / 100) * 100) / 100;
-  return { subtotal, tax, total: Math.round((subtotal + tax) * 100) / 100 };
+export const calcBill = (orders) => {
+  const subtotal = Math.round(orders.reduce((sum, o) => sum + o.totalAmount, 0) * 100) / 100;
+  return { subtotal, tax: 0, total: subtotal };
 };
 
 export async function resolveOpenCallsForSession(restaurantId, tableId, sessionId) {

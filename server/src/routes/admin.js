@@ -5,38 +5,151 @@ import Restaurant from '../models/Restaurant.js';
 import Table from '../models/Table.js';
 import MenuItem from '../models/MenuItem.js';
 import Order from '../models/Order.js';
+import BillHistory from '../models/BillHistory.js';
+import DayHistory from '../models/DayHistory.js';
 import User from '../models/User.js';
 import { asyncHandler, HttpError, isValidObjectId, generateQrToken, generateSessionId } from '../utils/helpers.js';
 import { authenticate, requireRole, requireTenant } from '../middleware/auth.js';
-import { emitMenuUpdated, emitTableDeleted, emitTableUpdated } from '../socket.js';
+import { emitDayStatusUpdated, emitMenuUpdated, emitTableDeleted, emitTableUpdated } from '../socket.js';
 import { qrClientUrl } from '../config/env.js';
 
 const router = Router();
 // Every route below is admin-only and scoped to req.user.restaurantId (from the verified JWT).
 router.use(authenticate, requireTenant, requireRole('admin'));
 
+/* ------------------------------ Day Control ------------------------------ */
+const DEFAULT_DAY_PIN = '1234';
+
+async function assertValidDayPin(restaurant, rawPin) {
+  const pin = String(rawPin || '').trim();
+  if (!pin) throw new HttpError(400, 'PIN is required');
+  const ok = restaurant.dayPinHash ? await bcrypt.compare(pin, restaurant.dayPinHash) : pin === DEFAULT_DAY_PIN;
+  if (!ok) throw new HttpError(403, 'Incorrect PIN. Please try again.');
+}
+
+router.post(
+  '/day/start',
+  asyncHandler(async (req, res) => {
+    const existing = await Restaurant.findById(req.user.restaurantId);
+    if (!existing) throw new HttpError(404, 'Restaurant not found');
+    await assertValidDayPin(existing, req.body.pin);
+
+    existing.isDayOpen = true;
+    existing.dayStartedAt = new Date();
+    await existing.save();
+    const restaurant = existing.toObject();
+    delete restaurant.dayPinHash;
+
+    await emitDayStatusUpdated(req.user.restaurantId, {
+      isDayOpen: true,
+      dayStartedAt: restaurant.dayStartedAt,
+      dayEndedAt: restaurant.dayEndedAt,
+    });
+    res.json({ restaurant });
+  })
+);
+
+router.post(
+  '/day/end',
+  asyncHandler(async (req, res) => {
+    const existing = await Restaurant.findById(req.user.restaurantId);
+    if (!existing) throw new HttpError(404, 'Restaurant not found');
+    await assertValidDayPin(existing, req.body.pin);
+
+    const endedAt = new Date();
+    const fallbackStart = new Date();
+    fallbackStart.setHours(0, 0, 0, 0);
+    const startedAt = existing.dayStartedAt || fallbackStart;
+
+    // Archive orders & revenue for this service day into DayHistory.
+    const dayOrders = await Order.find({
+      restaurantId: req.user.restaurantId,
+      createdAt: { $gte: startedAt, $lte: endedAt },
+    })
+      .select('totalAmount items')
+      .lean();
+
+    const totalOrders = dayOrders.length;
+    const totalRevenue = Math.round(dayOrders.reduce((s, o) => s + o.totalAmount, 0) * 100) / 100;
+    const totalItemsSold = dayOrders.reduce((s, o) => s + (o.items || []).reduce((q, it) => q + it.quantity, 0), 0);
+
+    const daySummary = (
+      await DayHistory.create({
+        restaurantId: req.user.restaurantId,
+        startedAt,
+        endedAt,
+        totalOrders,
+        totalRevenue,
+        totalItemsSold,
+        closedBy: req.user.id,
+        closedByName: req.user.name,
+      })
+    ).toObject();
+
+    existing.isDayOpen = false;
+    existing.dayEndedAt = endedAt;
+    await existing.save();
+    const restaurant = existing.toObject();
+    delete restaurant.dayPinHash;
+
+    await emitDayStatusUpdated(req.user.restaurantId, {
+      isDayOpen: false,
+      dayStartedAt: restaurant.dayStartedAt,
+      dayEndedAt: restaurant.dayEndedAt,
+    });
+    res.json({ restaurant, daySummary });
+  })
+);
+
+router.get(
+  '/day-history',
+  asyncHandler(async (req, res) => {
+    const history = await DayHistory.find({ restaurantId: req.user.restaurantId }).sort({ endedAt: -1 }).limit(60).lean();
+    res.json({ history });
+  })
+);
+
 /* ------------------------------ Overview ------------------------------ */
 router.get(
   '/overview',
   asyncHandler(async (req, res) => {
     const restaurantId = req.user.restaurantId;
+    const restaurant = await Restaurant.findById(restaurantId).lean();
     const startOfDay = new Date();
     startOfDay.setHours(0, 0, 0, 0);
 
-    const [todaysOrders, activeTables, totalTables, recentOrders] = await Promise.all([
-      Order.find({ restaurantId, createdAt: { $gte: startOfDay } }).select('totalAmount').lean(),
+    // When the day is open, track orders since Start the Day; when closed, live day stats reset to 0 (archived in dayHistory).
+    const since = restaurant?.isDayOpen ? restaurant.dayStartedAt || startOfDay : null;
+
+    const [todaysOrders, activeTables, totalTables, recentOrders, dayHistory] = await Promise.all([
+      since ? Order.find({ restaurantId, createdAt: { $gte: since } }).select('totalAmount').lean() : Promise.resolve([]),
       Table.countDocuments({ restaurantId, status: { $ne: 'available' } }),
       Table.countDocuments({ restaurantId }),
       Order.find({ restaurantId }).sort({ createdAt: -1 }).limit(10).lean(),
+      DayHistory.find({ restaurantId }).sort({ endedAt: -1 }).limit(60).lean(),
     ]);
 
     res.json({
       totalOrders: todaysOrders.length,
-      totalRevenue: todaysOrders.reduce((s, o) => s + o.totalAmount, 0),
+      totalRevenue: Math.round(todaysOrders.reduce((s, o) => s + o.totalAmount, 0) * 100) / 100,
       activeTables,
       totalTables,
       recentOrders,
+      dayHistory,
     });
+  })
+);
+
+/* ---------------------------- Bill History ---------------------------- */
+router.get(
+  '/bill-history',
+  asyncHandler(async (req, res) => {
+    const query = { restaurantId: req.user.restaurantId };
+    if (req.query.tableId && isValidObjectId(String(req.query.tableId))) {
+      query.tableId = req.query.tableId;
+    }
+    const history = await BillHistory.find(query).sort({ clearedAt: -1 }).limit(100).lean();
+    res.json({ history });
   })
 );
 
@@ -241,7 +354,10 @@ router.get(
   '/settings',
   asyncHandler(async (req, res) => {
     const restaurant = await Restaurant.findById(req.user.restaurantId).lean();
-    res.json({ restaurant });
+    if (!restaurant) throw new HttpError(404, 'Restaurant not found');
+    const hasCustomPin = Boolean(restaurant.dayPinHash);
+    delete restaurant.dayPinHash;
+    res.json({ restaurant: { ...restaurant, hasCustomPin } });
   })
 );
 
@@ -266,9 +382,16 @@ router.put(
     }
     if (req.body.paymentQrUrl !== undefined) update.paymentQrUrl = String(req.body.paymentQrUrl).trim();
     if (req.body.logoUrl !== undefined) update.logoUrl = String(req.body.logoUrl).trim();
+    if (req.body.dayPin !== undefined && String(req.body.dayPin).trim() !== '') {
+      const pin = String(req.body.dayPin).trim();
+      if (!/^\d{4,6}$/.test(pin)) throw new HttpError(400, 'Day control PIN must be 4 to 6 digits');
+      update.dayPinHash = await bcrypt.hash(pin, 10);
+    }
 
     const restaurant = await Restaurant.findByIdAndUpdate(req.user.restaurantId, update, { new: true }).lean();
-    res.json({ restaurant });
+    const hasCustomPin = Boolean(restaurant?.dayPinHash);
+    if (restaurant) delete restaurant.dayPinHash;
+    res.json({ restaurant: { ...restaurant, hasCustomPin } });
   })
 );
 

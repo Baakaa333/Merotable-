@@ -16,7 +16,14 @@ export default function Settings() {
       .get('/admin/settings')
       .then(({ data }) => {
         const r = data.restaurant;
-        setForm({ name: r.name, currency: r.currency, taxPercent: r.taxPercent, paymentQrUrl: r.paymentQrUrl || '', logoUrl: r.logoUrl || '' });
+        setForm({
+          name: r.name,
+          currency: r.currency,
+          paymentQrUrl: r.paymentQrUrl || '',
+          logoUrl: r.logoUrl || '',
+          dayPin: '',
+          hasCustomPin: Boolean(r.hasCustomPin),
+        });
       })
       .catch((err) => toast.error(errMsg(err)));
   }, []);
@@ -29,9 +36,24 @@ export default function Settings() {
     setSaving(true);
     setError('');
     try {
-      const { data } = await api.put('/admin/settings', { ...form, taxPercent: Number(form.taxPercent) });
+      const payload = { name: form.name, currency: form.currency, paymentQrUrl: form.paymentQrUrl, logoUrl: form.logoUrl, taxPercent: 0 };
+      if (form.dayPin.trim()) payload.dayPin = form.dayPin.trim();
+      const { data } = await api.put('/admin/settings', payload);
       const r = data.restaurant;
-      setRestaurant({ id: r._id, name: r.name, slug: r.slug, logoUrl: r.logoUrl, currency: r.currency, taxPercent: r.taxPercent, paymentQrUrl: r.paymentQrUrl, subscriptionStatus: r.subscriptionStatus });
+      setRestaurant({
+        id: r._id,
+        name: r.name,
+        slug: r.slug,
+        logoUrl: r.logoUrl,
+        currency: r.currency,
+        taxPercent: r.taxPercent,
+        paymentQrUrl: r.paymentQrUrl,
+        subscriptionStatus: r.subscriptionStatus,
+        isDayOpen: Boolean(r.isDayOpen),
+        dayStartedAt: r.dayStartedAt || null,
+        dayEndedAt: r.dayEndedAt || null,
+      });
+      setForm((prev) => ({ ...prev, dayPin: '', hasCustomPin: Boolean(r.hasCustomPin) }));
       toast.success('Settings saved');
     } catch (err) {
       setError(errMsg(err));
@@ -47,15 +69,9 @@ export default function Settings() {
         <label className="label">Restaurant name</label>
         <input required className="input" value={form.name} onChange={set('name')} />
       </div>
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="label">Currency</label>
-          <input required maxLength={8} className="input uppercase" value={form.currency} onChange={set('currency')} placeholder="NPR" />
-        </div>
-        <div>
-          <label className="label">Tax (%)</label>
-          <input required type="number" min="0" max="100" step="any" className="input" value={form.taxPercent} onChange={set('taxPercent')} />
-        </div>
+      <div>
+        <label className="label">Currency</label>
+        <input required maxLength={8} className="input uppercase" value={form.currency} onChange={set('currency')} placeholder="NPR" />
       </div>
       <div>
         <label className="label">Logo URL</label>
@@ -65,6 +81,21 @@ export default function Settings() {
         <label className="label">Payment QR image URL</label>
         <input type="url" className="input" placeholder="https://… (shown to guests with their bill)" value={form.paymentQrUrl} onChange={set('paymentQrUrl')} />
         {form.paymentQrUrl && <img src={form.paymentQrUrl} alt="Payment QR preview" className="mt-3 h-36 w-36 rounded-xl border border-stone-200 object-contain" />}
+      </div>
+      <div>
+        <label className="label">Start / End Day Security PIN (4–6 digits)</label>
+        <input
+          type="password"
+          inputMode="numeric"
+          maxLength={6}
+          className="input max-w-xs font-mono tracking-[0.35em]"
+          placeholder={form.hasCustomPin ? 'Leave blank to keep current PIN' : 'Default: 1234'}
+          value={form.dayPin}
+          onChange={(e) => setForm({ ...form, dayPin: e.target.value.replace(/\D/g, '').slice(0, 6) })}
+        />
+        <p className="mt-1 text-xs text-stone-400">
+          {form.hasCustomPin ? 'A custom PIN is active. Enter a new 4–6 digit PIN to change it.' : 'Currently using default PIN 1234. Set your own 4–6 digit PIN here.'}
+        </p>
       </div>
       <button className="btn-primary" disabled={saving}>
         <Save size={18} /> {saving ? 'Saving…' : 'Save settings'}

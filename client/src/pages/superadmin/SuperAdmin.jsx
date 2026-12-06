@@ -1,15 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Building2, Inbox, Plus, Power, Trash2 } from 'lucide-react';
+import { Building2, Globe, Inbox, Plus, Power, Trash2 } from 'lucide-react';
 import DashboardLayout from '../../components/DashboardLayout.jsx';
 import Modal, { ConfirmDialog } from '../../components/Modal.jsx';
 import { EmptyState, Spinner, StatusBadge } from '../../components/ui.jsx';
+import WebsitePanel from './WebsitePanel.jsx';
 import api, { errMsg } from '../../lib/api.js';
 import { toast } from '../../store/toastStore.js';
 import { removeById, upsertById } from '../../lib/format.js';
 
-const EMPTY = { name: '', slug: '', currency: 'NPR', taxPercent: 13, adminName: '', adminEmail: '', adminPassword: '' };
+const EMPTY = { name: '', slug: '', currency: 'NPR', adminName: '', adminEmail: '', adminPassword: '' };
+
+const TABS = [
+  { key: 'restaurants', label: 'Restaurants', icon: Building2 },
+  { key: 'website', label: 'Website Control Panel', icon: Globe },
+];
 
 export default function SuperAdmin() {
+  const [tab, setTab] = useState('restaurants');
   const [restaurants, setRestaurants] = useState([]);
   const [requests, setRequests] = useState([]);
   const [activeRequestId, setActiveRequestId] = useState('');
@@ -44,7 +51,7 @@ export default function SuperAdmin() {
     setSaving(true);
     setError('');
     try {
-      await api.post('/superadmin/restaurants', { ...form, taxPercent: Number(form.taxPercent) });
+      await api.post('/superadmin/restaurants', { ...form, taxPercent: 0 });
       if (activeRequestId) {
         await api.delete(`/superadmin/requests/${activeRequestId}`).catch(() => {});
         setActiveRequestId('');
@@ -100,10 +107,33 @@ export default function SuperAdmin() {
 
   return (
     <DashboardLayout
-      title="Platform admin"
-      nav={[{ key: 'restaurants', label: 'Restaurants', icon: Building2, to: '/super-admin' }]}
+      title={tab === 'website' ? 'Website Control Panel' : 'Platform Admin'}
+      nav={TABS}
+      activeKey={tab}
+      onSelect={setTab}
       showSound={false}
     >
+      <div className="no-scrollbar mb-6 flex gap-2 overflow-x-auto border-b border-stone-200 pb-3">
+        {TABS.map(({ key, label, icon: Icon }) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+              tab === key
+                ? 'bg-amber-500 text-white shadow-sm'
+                : 'border border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+            }`}
+          >
+            <Icon size={16} /> {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'website' ? (
+        <WebsitePanel />
+      ) : (
+        <>
       {requests.length > 0 && (
         <section className="mb-6 space-y-3">
           <h2 className="flex items-center gap-2 text-base font-bold text-stone-900">
@@ -170,7 +200,7 @@ export default function SuperAdmin() {
               <dl className="mt-4 space-y-1.5 text-sm text-stone-600">
                 <div className="flex justify-between"><dt>Admin</dt><dd className="max-w-[60%] truncate font-semibold">{r.admin?.email || '—'}</dd></div>
                 <div className="flex justify-between"><dt>Tables</dt><dd className="font-semibold">{r.tableCount}</dd></div>
-                <div className="flex justify-between"><dt>Currency / tax</dt><dd className="font-semibold">{r.currency} · {r.taxPercent}%</dd></div>
+                <div className="flex justify-between"><dt>Currency</dt><dd className="font-semibold">{r.currency}</dd></div>
               </dl>
               <button
                 onClick={() => toggle(r)}
@@ -196,13 +226,9 @@ export default function SuperAdmin() {
               <label className="label">Slug (optional)</label>
               <input className="input" placeholder="auto from name" value={form.slug} onChange={set('slug')} />
             </div>
-            <div>
+            <div className="col-span-2">
               <label className="label">Currency</label>
               <input required maxLength={8} className="input uppercase" value={form.currency} onChange={set('currency')} />
-            </div>
-            <div>
-              <label className="label">Tax (%)</label>
-              <input required type="number" min="0" max="100" step="any" className="input" value={form.taxPercent} onChange={set('taxPercent')} />
             </div>
           </div>
           <p className="border-t border-stone-100 pt-3 text-xs font-bold uppercase tracking-wide text-stone-400">Initial admin account</p>
@@ -225,15 +251,17 @@ export default function SuperAdmin() {
         </form>
       </Modal>
 
-      <ConfirmDialog
-        open={Boolean(confirmSuspend)}
-        title={`Suspend ${confirmSuspend?.name || 'restaurant'}?`}
-        message="Guests at this restaurant will immediately be blocked from placing new orders until reactivated."
-        confirmLabel="Suspend restaurant"
-        busy={Boolean(confirmSuspend && busyId === confirmSuspend._id)}
-        onConfirm={() => confirmSuspend && applyStatus(confirmSuspend, 'suspended')}
-        onCancel={() => setConfirmSuspend(null)}
-      />
+        <ConfirmDialog
+          open={Boolean(confirmSuspend)}
+          title={`Suspend ${confirmSuspend?.name || 'restaurant'}?`}
+          message="Guests at this restaurant will immediately be blocked from placing new orders until reactivated."
+          confirmLabel="Suspend restaurant"
+          busy={Boolean(confirmSuspend && busyId === confirmSuspend._id)}
+          onConfirm={() => confirmSuspend && applyStatus(confirmSuspend, 'suspended')}
+          onCancel={() => setConfirmSuspend(null)}
+        />
+        </>
+      )}
     </DashboardLayout>
   );
 }

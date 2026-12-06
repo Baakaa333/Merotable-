@@ -35,6 +35,7 @@ export const env = {
   jwtSecret: required('JWT_SECRET', process.env.NODE_ENV === 'production' ? undefined : 'dev_only_secret_change_me'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
   googleClientId: String(process.env.GOOGLE_CLIENT_ID || '').trim(),
+  superAdminEmail: String(process.env.SUPERADMIN_EMAIL || '').toLowerCase().trim(),
   clientUrls: (process.env.CLIENT_URL || 'http://localhost:5173')
     .split(',')
     .map((s) => s.trim().replace(/\/$/, ''))

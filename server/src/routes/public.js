@@ -5,6 +5,7 @@ import MenuItem from '../models/MenuItem.js';
 import Order from '../models/Order.js';
 import StaffCall from '../models/StaffCall.js';
 import OnboardingRequest from '../models/OnboardingRequest.js';
+import { getOrCreateSiteConfig } from '../models/SiteConfig.js';
 import { asyncHandler, HttpError, isValidObjectId } from '../utils/helpers.js';
 import { resolveUserFromToken } from '../middleware/auth.js';
 import { requireActiveSubscription } from '../middleware/errors.js';
@@ -43,6 +44,7 @@ const restaurantView = (r) => ({
   taxPercent: r.taxPercent,
   paymentQrUrl: r.paymentQrUrl,
   subscriptionStatus: r.subscriptionStatus,
+  isDayOpen: Boolean(r.isDayOpen),
 });
 
 const tableView = (t) => ({ id: t._id, tableNumber: t.tableNumber, status: t.status, sessionId: t.activeSessionId });
@@ -57,6 +59,15 @@ router.get(
       if (table) return res.json({ path: `/r/${restaurant.slug}/t/${table.qrToken}` });
     }
     throw new HttpError(404, 'No active restaurant tables exist yet. Add a table in the Admin panel first.');
+  })
+);
+
+// Public website configuration (About Us, Clients, Kitchens, Contact details)
+router.get(
+  '/site-config',
+  asyncHandler(async (req, res) => {
+    const config = await getOrCreateSiteConfig();
+    res.json({ config });
   })
 );
 
@@ -119,6 +130,12 @@ router.post(
   '/r/:slug/t/:qrToken/orders',
   requireActiveSubscription,
   asyncHandler(async (req, res) => {
+    if (!req.restaurant.isDayOpen) {
+      return res.status(403).json({
+        code: 'DAY_CLOSED',
+        message: 'Ordering is currently closed. Please wait until the restaurant starts the day.',
+      });
+    }
     const incoming = Array.isArray(req.body.items) ? req.body.items : [];
     if (incoming.length === 0 || incoming.length > 50) throw new HttpError(400, 'Your cart is empty');
 
@@ -187,11 +204,44 @@ router.post(
 
     const call = await StaffCall.create({ ...scope, tableNumber: req.table.tableNumber, type });
     const payload = { call: call.toObject() };
-    emitToStaff(String(req.restaurant._id), 'staff:call', payload);
+    const rid = String(req.restaurant._id);
+    emitToStaff(rid, 'staff:call', payload);
     emitToTable(req.table._id, req.table.activeSessionId, 'staff:call_updated', payload);
-    await syncTableStatus(req.table._id);
 
-    res.status(201).json({ call });
+    // When a guest requests Water via Call Staff, also add Water to their table order list.
+    let order = null;
+    if (type === 'water') {
+      const waterMenuItem = await MenuItem.findOne({
+        restaurantId: req.restaurant._id,
+        isDeleted: false,
+        name: { $regex: /\bwater\b/i },
+      }).lean();
+
+      const waterItem = {
+        menuItemId: waterMenuItem?._id || null,
+        name: waterMenuItem?.name || 'Water',
+        price: waterMenuItem?.price ?? 0,
+        quantity: 1,
+        notes: 'Requested via Call Staff',
+        station: waterMenuItem?.station || 'bar',
+      };
+
+      order = await Order.create({
+        restaurantId: req.restaurant._id,
+        tableId: req.table._id,
+        tableNumber: req.table.tableNumber,
+        sessionId: req.table.activeSessionId,
+        items: [waterItem],
+        totalAmount: waterItem.price,
+      });
+
+      const orderPayload = { order: order.toObject() };
+      emitToTeam(rid, 'order:new', orderPayload);
+      emitToTable(req.table._id, req.table.activeSessionId, 'order:updated', orderPayload);
+    }
+
+    await syncTableStatus(req.table._id);
+    res.status(201).json({ call, order });
   })
 );
 

@@ -19,6 +19,9 @@ const publicRestaurant = (r) =>
     taxPercent: r.taxPercent,
     paymentQrUrl: r.paymentQrUrl,
     subscriptionStatus: r.subscriptionStatus,
+    isDayOpen: Boolean(r.isDayOpen),
+    dayStartedAt: r.dayStartedAt || null,
+    dayEndedAt: r.dayEndedAt || null,
   };
 
 const publicUser = (u) => ({
@@ -60,6 +63,9 @@ router.post(
     if (!email || !password) return res.status(400).json({ message: 'Email and password are required' });
 
     const user = await User.findOne({ email });
+    if (user?.role === 'superadmin') {
+      return res.status(403).json({ message: 'Super Admin must sign in with Google.' });
+    }
     const ok = user && user.passwordHash && (await bcrypt.compare(password, user.passwordHash));
     if (!ok) return res.status(401).json({ message: 'Invalid email or password' });
 
@@ -70,49 +76,73 @@ router.post(
 
 /**
  * Google Sign-In:
- *  - mode="customer": finds existing account or creates an optional `customer` account on the QR menu.
- *  - mode="team":     signs into an EXISTING account only (Admins are created by Super Admin; Staff/Kitchen are created by Admin).
+ *  - mode="customer":   optional customer login on the QR menu (auto-creates `customer` if new).
+ *  - mode="superadmin": compulsory Google Sign-In for Super Admin ONLY.
+ *  - Restaurant Admin, Kitchen, and Staff use email + password only (not Google Auth).
  */
 router.post(
   '/google',
   asyncHandler(async (req, res) => {
     const credential = String(req.body.credential || '').trim();
-    const mode = req.body.mode === 'customer' ? 'customer' : 'team';
+    const mode = req.body.mode === 'customer' ? 'customer' : 'superadmin';
     if (!credential) throw new HttpError(400, 'Google credential is required');
 
     const profile = await verifyGoogleCredential(credential);
 
-    let user = await User.findOne({ $or: [{ googleId: profile.googleId }, { email: profile.email }] });
-    if (user) {
+    if (mode === 'superadmin') {
+      let user = await User.findOne({ role: 'superadmin', $or: [{ googleId: profile.googleId }, { email: profile.email }] });
+      // If SUPERADMIN_EMAIL is configured in .env and matches, update the existing superadmin record automatically.
+      if (!user && env.superAdminEmail && profile.email === env.superAdminEmail) {
+        user = await User.findOne({ role: 'superadmin' });
+        if (user) {
+          user.email = profile.email;
+          user.name = profile.name || user.name;
+          user.googleId = profile.googleId;
+          user.avatarUrl = profile.avatarUrl;
+          user.authProvider = 'google';
+          await user.save();
+        }
+      }
+      if (!user) {
+        throw new HttpError(403, 'This Google account is not authorized as Super Admin.');
+      }
       let dirty = false;
       if (!user.googleId) {
         user.googleId = profile.googleId;
         dirty = true;
       }
-      if (!user.avatarUrl && profile.avatarUrl) {
+      if (profile.avatarUrl && user.avatarUrl !== profile.avatarUrl) {
         user.avatarUrl = profile.avatarUrl;
         dirty = true;
       }
       if (dirty) await user.save();
-
-      const restaurant = user.restaurantId ? await Restaurant.findById(user.restaurantId).lean() : null;
-      return res.json({ token: signToken(user), user: publicUser(user), restaurant: publicRestaurant(restaurant) });
+      return res.json({ token: signToken(user), user: publicUser(user), restaurant: null });
     }
 
-    if (mode === 'customer') {
-      user = await User.create({
-        restaurantId: null,
-        name: profile.name,
-        email: profile.email,
-        role: 'customer',
-        authProvider: 'google',
-        googleId: profile.googleId,
-        avatarUrl: profile.avatarUrl,
-      });
-      return res.status(201).json({ token: signToken(user), user: publicUser(user), restaurant: null });
+    // mode === 'customer' (optional customer login on the QR menu)
+    let user = await User.findOne({ $or: [{ googleId: profile.googleId }, { email: profile.email }] });
+    if (user) {
+      if (user.role !== 'customer') {
+        throw new HttpError(403, 'Please use a customer Google account (team accounts sign in at /login).');
+      }
+      if (!user.googleId || (!user.avatarUrl && profile.avatarUrl)) {
+        user.googleId = user.googleId || profile.googleId;
+        user.avatarUrl = user.avatarUrl || profile.avatarUrl;
+        await user.save();
+      }
+      return res.json({ token: signToken(user), user: publicUser(user), restaurant: null });
     }
 
-    throw new HttpError(403, 'No team account exists for this Google email. Ask your Admin (or Super Admin) to create your account first.');
+    user = await User.create({
+      restaurantId: null,
+      name: profile.name,
+      email: profile.email,
+      role: 'customer',
+      authProvider: 'google',
+      googleId: profile.googleId,
+      avatarUrl: profile.avatarUrl,
+    });
+    return res.status(201).json({ token: signToken(user), user: publicUser(user), restaurant: null });
   })
 );
 
@@ -124,6 +154,9 @@ router.post(
     if (!/^\S+@\S+\.\S+$/.test(email)) throw new HttpError(400, 'Enter a valid email address');
 
     const user = await User.findOne({ email });
+    if (user?.role === 'superadmin') {
+      throw new HttpError(403, 'Super Admin uses Google Sign-In and does not use a password.');
+    }
     if (!user) {
       if (env.nodeEnv !== 'production') {
         throw new HttpError(404, 'No account found with that email address');
