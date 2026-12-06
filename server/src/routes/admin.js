@@ -170,14 +170,81 @@ router.delete(
 );
 
 /* -------------------------------- Team -------------------------------- */
+async function buildStaffJoinQr(restaurant) {
+  const path = `/join/${restaurant.slug}/${restaurant.staffJoinToken}`;
+  const url = `${qrClientUrl}${path}`;
+  const qrDataUrl = await QRCode.toDataURL(url, { width: 600, margin: 2, errorCorrectionLevel: 'M' });
+  return { path, url, qrDataUrl };
+}
+
+router.get(
+  '/team/join-qr',
+  asyncHandler(async (req, res) => {
+    const restaurant = await Restaurant.findById(req.user.restaurantId);
+    if (!restaurant) throw new HttpError(404, 'Restaurant not found');
+    if (!restaurant.staffJoinToken) {
+      restaurant.staffJoinToken = generateQrToken();
+      await restaurant.save();
+    }
+    res.json(await buildStaffJoinQr(restaurant));
+  })
+);
+
+router.post(
+  '/team/join-qr/regenerate',
+  asyncHandler(async (req, res) => {
+    const restaurant = await Restaurant.findById(req.user.restaurantId);
+    if (!restaurant) throw new HttpError(404, 'Restaurant not found');
+    restaurant.staffJoinToken = generateQrToken();
+    await restaurant.save();
+    res.json(await buildStaffJoinQr(restaurant));
+  })
+);
+
 router.get(
   '/team',
   asyncHandler(async (req, res) => {
     const users = await User.find({ restaurantId: req.user.restaurantId, role: { $in: ['kitchen', 'staff', 'admin'] } })
-      .select('-passwordHash')
-      .sort({ role: 1, name: 1 })
+      .select('-passwordHash -resetCodeHash')
+      .sort({ status: -1, role: 1, name: 1 })
       .lean();
     res.json({ users });
+  })
+);
+
+router.patch(
+  '/team/:id/verify',
+  asyncHandler(async (req, res) => {
+    if (!isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid user id');
+    const role = req.body.role;
+    if (!['kitchen', 'staff'].includes(role)) throw new HttpError(400, 'Role must be kitchen or staff');
+    const user = await User.findOneAndUpdate(
+      { _id: req.params.id, restaurantId: req.user.restaurantId, role: { $in: ['kitchen', 'staff'] } },
+      { status: 'active', role },
+      { new: true }
+    )
+      .select('-passwordHash -resetCodeHash')
+      .lean();
+    if (!user) throw new HttpError(404, 'Team member not found');
+    res.json({ user });
+  })
+);
+
+router.patch(
+  '/team/:id/role',
+  asyncHandler(async (req, res) => {
+    if (!isValidObjectId(req.params.id)) throw new HttpError(400, 'Invalid user id');
+    const role = req.body.role;
+    if (!['kitchen', 'staff'].includes(role)) throw new HttpError(400, 'Role must be kitchen or staff');
+    const user = await User.findOneAndUpdate(
+      { _id: req.params.id, restaurantId: req.user.restaurantId, role: { $in: ['kitchen', 'staff'] } },
+      { role },
+      { new: true }
+    )
+      .select('-passwordHash -resetCodeHash')
+      .lean();
+    if (!user) throw new HttpError(404, 'Team member not found');
+    res.json({ user });
   })
 );
 

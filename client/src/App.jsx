@@ -8,6 +8,7 @@ import Landing from './pages/Landing.jsx';
 import Login from './pages/Login.jsx';
 import Signup from './pages/Signup.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
+import StaffJoin from './pages/StaffJoin.jsx';
 import CustomerMenu from './pages/customer/CustomerMenu.jsx';
 import Kitchen from './pages/kitchen/Kitchen.jsx';
 import Staff from './pages/staff/Staff.jsx';
@@ -34,6 +35,7 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/join/:slug/:joinToken" element={<StaffJoin />} />
         <Route path="/r/:slug/t/:qrToken" element={<CustomerMenu />} />
         <Route
           path="/kitchen"

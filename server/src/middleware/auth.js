@@ -23,7 +23,7 @@ export async function resolveUserFromToken(token) {
     return null;
   }
   const user = await User.findById(payload.id).lean();
-  if (!user) return null;
+  if (!user || user.status === 'pending') return null;
   return {
     id: user._id.toString(),
     name: user.name,

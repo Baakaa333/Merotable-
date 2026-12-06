@@ -8,6 +8,7 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, default: '' },
     role: { type: String, enum: ['superadmin', 'admin', 'kitchen', 'staff', 'customer'], required: true },
+    status: { type: String, enum: ['active', 'pending'], default: 'active' },
     authProvider: { type: String, enum: ['local', 'google'], default: 'local' },
     googleId: { type: String, unique: true, sparse: true },
     avatarUrl: { type: String, default: '' },

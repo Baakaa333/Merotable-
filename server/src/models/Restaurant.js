@@ -9,6 +9,8 @@ const restaurantSchema = new mongoose.Schema(
     taxPercent: { type: Number, default: 0, min: 0, max: 100 },
     subscriptionStatus: { type: String, enum: ['active', 'suspended'], default: 'active' },
     paymentQrUrl: { type: String, default: '' },
+    // Unique token for the Staff Join QR (/join/:slug/:staffJoinToken)
+    staffJoinToken: { type: String, unique: true, sparse: true },
   },
   { timestamps: true }
 );
