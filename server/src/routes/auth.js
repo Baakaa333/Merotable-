@@ -27,7 +27,28 @@ const publicUser = (u) => ({
   email: u.email,
   role: u.role,
   restaurantId: u.restaurantId,
+  avatarUrl: u.avatarUrl || '',
 });
+
+/** Verifies a Google Identity Services ID token with Google's tokeninfo endpoint. */
+async function verifyGoogleCredential(credential) {
+  if (!env.googleClientId) {
+    throw new HttpError(503, 'Google Sign-In is not configured on the server yet (missing GOOGLE_CLIENT_ID).');
+  }
+  const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+  if (!res.ok) throw new HttpError(401, 'Invalid or expired Google sign-in token');
+  const data = await res.json();
+  if (data.aud !== env.googleClientId) throw new HttpError(401, 'Google token audience mismatch');
+  if (data.email_verified !== 'true' && data.email_verified !== true) {
+    throw new HttpError(401, 'Your Google email must be verified to sign in');
+  }
+  return {
+    googleId: String(data.sub),
+    email: String(data.email || '').toLowerCase().trim(),
+    name: String(data.name || data.email?.split('@')[0] || 'User').trim(),
+    avatarUrl: String(data.picture || ''),
+  };
+}
 
 const hashResetCode = (code) => crypto.createHash('sha256').update(String(code)).digest('hex');
 
@@ -39,7 +60,7 @@ router.post(
     if (!email || !password) return res.status(400).json({ message: 'Email and password are required' });
 
     const user = await User.findOne({ email });
-    const ok = user && (await bcrypt.compare(password, user.passwordHash));
+    const ok = user && user.passwordHash && (await bcrypt.compare(password, user.passwordHash));
     if (!ok) return res.status(401).json({ message: 'Invalid email or password' });
 
     const restaurant = user.restaurantId ? await Restaurant.findById(user.restaurantId).lean() : null;
@@ -92,6 +113,87 @@ router.post(
       user: publicUser(user),
       restaurant: publicRestaurant(restaurant),
     });
+  })
+);
+
+/**
+ * Google Sign-In for both team users and optional customer login.
+ *  - mode="customer": finds existing account or auto-creates a `customer` user (never compulsory).
+ *  - mode="signup":   creates a new Restaurant + `admin` user if no account exists yet.
+ *  - mode="team":     signs into an existing user account (or tells new owners to use Sign Up).
+ */
+router.post(
+  '/google',
+  asyncHandler(async (req, res) => {
+    const credential = String(req.body.credential || '').trim();
+    const mode = ['customer', 'signup', 'team'].includes(req.body.mode) ? req.body.mode : 'team';
+    if (!credential) throw new HttpError(400, 'Google credential is required');
+
+    const profile = await verifyGoogleCredential(credential);
+
+    let user = await User.findOne({ $or: [{ googleId: profile.googleId }, { email: profile.email }] });
+    if (user) {
+      let dirty = false;
+      if (!user.googleId) {
+        user.googleId = profile.googleId;
+        dirty = true;
+      }
+      if (!user.avatarUrl && profile.avatarUrl) {
+        user.avatarUrl = profile.avatarUrl;
+        dirty = true;
+      }
+      if (dirty) await user.save();
+
+      const restaurant = user.restaurantId ? await Restaurant.findById(user.restaurantId).lean() : null;
+      return res.json({ token: signToken(user), user: publicUser(user), restaurant: publicRestaurant(restaurant) });
+    }
+
+    if (mode === 'customer') {
+      user = await User.create({
+        restaurantId: null,
+        name: profile.name,
+        email: profile.email,
+        role: 'customer',
+        authProvider: 'google',
+        googleId: profile.googleId,
+        avatarUrl: profile.avatarUrl,
+      });
+      return res.status(201).json({ token: signToken(user), user: publicUser(user), restaurant: null });
+    }
+
+    if (mode === 'signup') {
+      const restaurantName = String(req.body.restaurantName || '').trim() || `${profile.name}'s Restaurant`;
+      const currency = String(req.body.currency || 'NPR').trim().toUpperCase();
+      const taxPercent = Number(req.body.taxPercent ?? 13);
+      if (!Number.isFinite(taxPercent) || taxPercent < 0 || taxPercent > 100) {
+        throw new HttpError(400, 'Tax must be between 0 and 100');
+      }
+
+      let baseSlug = slugify(restaurantName) || 'restaurant';
+      let slug = baseSlug;
+      if (await Restaurant.exists({ slug })) {
+        slug = `${baseSlug}-${crypto.randomBytes(2).toString('hex')}`;
+      }
+
+      const restaurant = await Restaurant.create({ name: restaurantName, slug, currency, taxPercent });
+      try {
+        user = await User.create({
+          restaurantId: restaurant._id,
+          name: profile.name,
+          email: profile.email,
+          role: 'admin',
+          authProvider: 'google',
+          googleId: profile.googleId,
+          avatarUrl: profile.avatarUrl,
+        });
+      } catch (err) {
+        await restaurant.deleteOne();
+        throw err;
+      }
+      return res.status(201).json({ token: signToken(user), user: publicUser(user), restaurant: publicRestaurant(restaurant) });
+    }
+
+    throw new HttpError(404, 'No account found for this Google email. Use Sign Up to create a new restaurant account.');
   })
 );
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight, KeyRound, LogIn, LogOut, UserPlus } from 'lucide-react';
 import Logo from '../components/Logo.jsx';
+import GoogleAuthButton from '../components/GoogleAuthButton.jsx';
 import api, { errMsg } from '../lib/api.js';
 import { useAuthStore } from '../store/authStore.js';
 import { ROLE_HOME } from '../lib/format.js';
@@ -16,24 +17,42 @@ export default function Login() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const finishLogin = (data) => {
+    setSession(data);
+    const from = location.state?.from;
+    const home = ROLE_HOME[data.user.role] || '/';
+    const allowed = {
+      admin: ['/admin', '/kitchen', '/staff'],
+      kitchen: ['/kitchen'],
+      staff: ['/staff'],
+      superadmin: ['/super-admin'],
+      customer: ['/'],
+    }[data.user.role] || [];
+    navigate(from && allowed.some((p) => from.startsWith(p)) ? from : home, { replace: true });
+  };
+
   const submit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
     try {
       const { data } = await api.post('/auth/login', { email, password });
-      setSession(data);
-      const from = location.state?.from;
-      const home = ROLE_HOME[data.user.role] || '/';
-      const allowed = {
-        admin: ['/admin', '/kitchen', '/staff'],
-        kitchen: ['/kitchen'],
-        staff: ['/staff'],
-        superadmin: ['/super-admin'],
-      }[data.user.role] || [];
-      navigate(from && allowed.some((p) => from.startsWith(p)) ? from : home, { replace: true });
+      finishLogin(data);
     } catch (err) {
       setError(errMsg(err, 'Login failed'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogle = async (credential) => {
+    setError('');
+    setLoading(true);
+    try {
+      const { data } = await api.post('/auth/google', { credential, mode: 'team' });
+      finishLogin(data);
+    } catch (err) {
+      setError(errMsg(err, 'Google sign-in failed'));
     } finally {
       setLoading(false);
     }
@@ -83,6 +102,13 @@ export default function Login() {
           <button type="submit" disabled={loading} className="btn-primary w-full py-3">
             <LogIn size={18} /> {loading ? 'Signing in…' : 'Sign in'}
           </button>
+
+          <div className="relative py-1">
+            <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-stone-200" /></div>
+            <div className="relative flex justify-center text-xs uppercase"><span className="bg-white px-2.5 font-semibold text-stone-400">or</span></div>
+          </div>
+
+          <GoogleAuthButton onCredential={handleGoogle} label="Sign in with Google" text="signin_with" disabled={loading} />
 
           <Link to="/forgot-password" state={{ email }} className="btn-secondary w-full">
             <KeyRound size={16} /> Forgot password?

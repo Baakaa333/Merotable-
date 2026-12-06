@@ -21,6 +21,9 @@ const orderSchema = new mongoose.Schema(
     items: { type: [orderItemSchema], validate: (v) => v.length > 0 },
     status: { type: String, enum: ['pending', 'preparing', 'ready', 'served'], default: 'pending' },
     totalAmount: { type: Number, required: true, min: 0 },
+    // Optional: populated only when a customer chooses to sign in with Google
+    customerId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    customerName: { type: String, default: '' },
   },
   { timestamps: true }
 );

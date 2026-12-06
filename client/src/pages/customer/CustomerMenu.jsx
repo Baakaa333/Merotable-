@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { BellRing, ConciergeBell, Minus, Plus, Receipt, Search, ShoppingBag, UtensilsCrossed } from 'lucide-react';
+import { BellRing, ConciergeBell, LogOut, Minus, Plus, Receipt, Search, ShoppingBag, User, UtensilsCrossed } from 'lucide-react';
 import api, { errMsg } from '../../lib/api.js';
 import { useSocket } from '../../hooks/useSocket.js';
 import { useCartStore } from '../../store/cartStore.js';
+import { useCustomerAuthStore } from '../../store/customerAuthStore.js';
 import { toast } from '../../store/toastStore.js';
 import { CALL_LABELS, formatMoney, removeById, shortId, upsertById } from '../../lib/format.js';
+import Modal from '../../components/Modal.jsx';
+import GoogleAuthButton from '../../components/GoogleAuthButton.jsx';
 import { FullPageSpinner, VegBadge } from '../../components/ui.jsx';
 import CartDrawer from './CartDrawer.jsx';
 import CallStaffModal from './CallStaffModal.jsx';
@@ -76,10 +79,13 @@ export default function CustomerMenu() {
   const [search, setSearch] = useState('');
   const [cartOpen, setCartOpen] = useState(false);
   const [callOpen, setCallOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [authBusy, setAuthBusy] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [callBusy, setCallBusy] = useState('');
 
   const cart = useCartStore();
+  const { token: customerToken, user: customerUser, setCustomerSession, clearCustomerSession } = useCustomerAuthStore();
   const sessionRef = useRef(null);
   const ordersRef = useRef([]);
   const callsRef = useRef([]);
@@ -184,13 +190,30 @@ export default function CustomerMenu() {
 
   const suspended = restaurant?.subscriptionStatus === 'suspended';
 
+  const handleCustomerGoogle = async (credential) => {
+    setAuthBusy(true);
+    try {
+      const { data } = await api.post('/auth/google', { credential, mode: 'customer' });
+      setCustomerSession({ token: data.token, user: data.user });
+      setAccountOpen(false);
+      toast.success(`Signed in as ${data.user.name}`);
+    } catch (err) {
+      toast.error(errMsg(err, 'Google sign-in failed'));
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
   /* -------------------------------- actions -------------------------------- */
   const placeOrder = async () => {
     setPlacing(true);
     try {
-      const { data } = await api.post(`${base}/orders`, {
-        items: lines.map((l) => ({ menuItemId: l.item._id, quantity: l.quantity, notes: l.notes })),
-      });
+      const headers = customerToken ? { Authorization: `Bearer ${customerToken}` } : undefined;
+      const { data } = await api.post(
+        `${base}/orders`,
+        { items: lines.map((l) => ({ menuItemId: l.item._id, quantity: l.quantity, notes: l.notes })) },
+        { headers }
+      );
       setOrders((prev) => upsertById(prev, data.order));
       cart.clear();
       setCartOpen(false);
@@ -245,7 +268,22 @@ export default function CustomerMenu() {
               )}
               <h1 className="truncate font-display text-lg font-bold leading-tight sm:text-xl">{restaurant.name}</h1>
             </div>
-            <span className="shrink-0 rounded-full bg-white/20 px-3 py-1 text-xs font-bold tracking-wide">{table.tableNumber}</span>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-bold tracking-wide">{table.tableNumber}</span>
+              <button
+                type="button"
+                onClick={() => setAccountOpen(true)}
+                className="flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-white/25"
+                title="Optional sign in"
+              >
+                {customerUser?.avatarUrl ? (
+                  <img src={customerUser.avatarUrl} alt="" className="h-4 w-4 rounded-full object-cover" />
+                ) : (
+                  <User size={14} />
+                )}
+                <span>{customerUser ? customerUser.name.split(' ')[0] : 'Sign in'}</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -354,6 +392,50 @@ export default function CustomerMenu() {
         disabled={suspended}
       />
       <CallStaffModal open={callOpen} onClose={() => setCallOpen(false)} calls={calls} onCall={callStaff} busyType={callBusy} />
+
+      <Modal open={accountOpen} onClose={() => setAccountOpen(false)} title={customerUser ? 'Your account' : 'Optional sign in'} variant="sheet" width="max-w-md">
+        <div className="space-y-4 p-5 safe-bottom">
+          {customerUser ? (
+            <>
+              <div className="flex items-center gap-3 rounded-2xl border border-stone-200 bg-stone-50 p-3.5">
+                {customerUser.avatarUrl ? (
+                  <img src={customerUser.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover" />
+                ) : (
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-100 font-bold text-amber-700">
+                    {customerUser.name.charAt(0).toUpperCase()}
+                  </span>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-bold text-stone-900">{customerUser.name}</p>
+                  <p className="truncate text-xs text-stone-500">{customerUser.email}</p>
+                </div>
+              </div>
+              <p className="text-xs text-stone-500">Your name is automatically attached to orders you place at this table.</p>
+              <button
+                type="button"
+                onClick={() => {
+                  clearCustomerSession();
+                  setAccountOpen(false);
+                  toast.info('Signed out — continuing as guest');
+                }}
+                className="btn-secondary w-full"
+              >
+                <LogOut size={16} /> Sign out (continue as guest)
+              </button>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-stone-600">
+                Signing in is <strong>completely optional</strong> — you can order anytime as a guest without logging in. Sign in with Google only if you want your name saved on your orders.
+              </p>
+              <GoogleAuthButton onCredential={handleCustomerGoogle} label="Continue with Google" disabled={authBusy} />
+              <button type="button" onClick={() => setAccountOpen(false)} className="btn-ghost w-full">
+                Continue as guest
+              </button>
+            </>
+          )}
+        </div>
+      </Modal>
     </div>
   );
 }

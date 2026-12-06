@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CheckCircle2, LogIn, Store, UserPlus } from 'lucide-react';
 import Logo from '../components/Logo.jsx';
+import GoogleAuthButton from '../components/GoogleAuthButton.jsx';
 import api, { errMsg } from '../lib/api.js';
 import { useAuthStore } from '../store/authStore.js';
 import { toast } from '../store/toastStore.js';
@@ -52,6 +53,27 @@ export default function Signup() {
       navigate('/admin', { replace: true });
     } catch (err) {
       setError(errMsg(err, 'Could not create account'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleSignup = async (credential) => {
+    setError('');
+    setLoading(true);
+    try {
+      const { data } = await api.post('/auth/google', {
+        credential,
+        mode: 'signup',
+        restaurantName: form.restaurantName,
+        currency: form.currency,
+        taxPercent: Number(form.taxPercent),
+      });
+      setSession(data);
+      toast.success(`Welcome to MeroTable${data.restaurant ? `, ${data.restaurant.name}` : ''}!`);
+      navigate(data.user.role === 'admin' ? '/admin' : '/', { replace: true });
+    } catch (err) {
+      setError(errMsg(err, 'Google sign-up failed'));
     } finally {
       setLoading(false);
     }
@@ -140,6 +162,13 @@ export default function Signup() {
           <button type="submit" disabled={loading} className="btn-success w-full py-3">
             <UserPlus size={18} /> {loading ? 'Creating workspace…' : 'Create restaurant account'}
           </button>
+
+          <div className="relative py-1">
+            <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-stone-200" /></div>
+            <div className="relative flex justify-center text-xs uppercase"><span className="bg-white px-2.5 font-semibold text-stone-400">or</span></div>
+          </div>
+
+          <GoogleAuthButton onCredential={handleGoogleSignup} label="Sign up with Google" text="signup_with" disabled={loading} />
 
           <p className="text-center text-xs text-stone-500 lg:hidden">
             Already have an account?{' '}

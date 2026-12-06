@@ -34,6 +34,7 @@ export const env = {
   mongoUri: required('MONGO_URI', 'mongodb://127.0.0.1:27017/merotable'),
   jwtSecret: required('JWT_SECRET', process.env.NODE_ENV === 'production' ? undefined : 'dev_only_secret_change_me'),
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
+  googleClientId: String(process.env.GOOGLE_CLIENT_ID || '').trim(),
   clientUrls: (process.env.CLIENT_URL || 'http://localhost:5173')
     .split(',')
     .map((s) => s.trim().replace(/\/$/, ''))

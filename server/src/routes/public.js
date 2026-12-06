@@ -5,6 +5,7 @@ import MenuItem from '../models/MenuItem.js';
 import Order from '../models/Order.js';
 import StaffCall from '../models/StaffCall.js';
 import { asyncHandler, HttpError, isValidObjectId } from '../utils/helpers.js';
+import { resolveUserFromToken } from '../middleware/auth.js';
 import { requireActiveSubscription } from '../middleware/errors.js';
 import { emitToTeam, emitToStaff, emitToTable } from '../socket.js';
 import { syncTableStatus, calcBill } from '../services/tableService.js';
@@ -120,6 +121,11 @@ router.post(
       });
     }
 
+    // Optional customer auth: if a customer chose to sign in with Google, tag the order with their name.
+    const authHeader = req.headers.authorization || '';
+    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : null;
+    const customer = bearer ? await resolveUserFromToken(bearer) : null;
+
     const totalAmount = items.reduce((sum, i) => sum + i.price * i.quantity, 0);
     const order = await Order.create({
       restaurantId: req.restaurant._id,
@@ -128,6 +134,8 @@ router.post(
       sessionId: req.table.activeSessionId,
       items,
       totalAmount,
+      customerId: customer?.id || null,
+      customerName: customer?.name || '',
     });
 
     const payload = { order: order.toObject() };
