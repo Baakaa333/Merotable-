@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import {
+  ArrowRight,
   Bell,
   ChefHat,
   Facebook,
@@ -11,9 +12,11 @@ import {
   Zap,
 } from 'lucide-react';
 import Logo from '../components/Logo.jsx';
+import { CONTACT_INFO } from '../lib/contact.js';
 
 /* --------------------------------------------------------------------------
- * EDIT YOUR CLIENTS, KITCHENS & SOCIAL LINKS DIRECTLY BELOW
+ * EDIT YOUR CLIENTS & KITCHENS DIRECTLY BELOW
+ * (Edit WhatsApp / Instagram / Facebook in client/src/lib/contact.js)
  * -------------------------------------------------------------------------- */
 const CLIENTS = [
   { name: 'Brewkul', subtitle: 'Café & Dining', location: 'Nepal' },
@@ -26,15 +29,6 @@ const KITCHENS = [
   // Add more kitchens here:
   // { name: 'Central Cloud Kitchen', subtitle: 'Multi-station KDS', location: 'Lalitpur' },
 ];
-
-const SOCIAL_LINKS = {
-  whatsappNumber: '+977 98XXXXXXXX', // Put your WhatsApp number here
-  whatsappUrl: 'https://wa.me/9779800000000', // Put your WhatsApp link (digits only after wa.me/)
-  instagramHandle: '@merotable', // Put your Instagram handle here
-  instagramUrl: 'https://instagram.com/merotable', // Put your Instagram profile URL here
-  facebookName: 'MeroTable', // Put your Facebook page name here
-  facebookUrl: 'https://facebook.com/merotable', // Put your Facebook page URL here
-};
 /* -------------------------------------------------------------------------- */
 
 const FEATURES = [
@@ -52,6 +46,7 @@ export default function Landing() {
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 py-5">
         <Logo />
         <nav className="flex items-center gap-2">
+          <Link to="/contact" className="btn-ghost">Contact us</Link>
           <Link to="/login" className="btn-primary">Sign in</Link>
         </nav>
       </header>
@@ -66,7 +61,10 @@ export default function Landing() {
           one step ahead — all in one multi-tenant platform for restaurants and cafés.
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link to="/login" className="btn-primary px-6 py-3 text-base">Sign in</Link>
+          <Link to="/contact" className="btn-primary px-6 py-3 text-base">
+            Contact us <ArrowRight size={18} />
+          </Link>
+          <Link to="/login" className="btn-secondary px-6 py-3 text-base">Sign in</Link>
         </div>
       </section>
 
@@ -140,6 +138,21 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* Contact Us Callout Section */}
+      <section className="mx-auto max-w-6xl px-5 py-16">
+        <div className="flex flex-col items-center justify-between gap-6 rounded-3xl bg-gradient-to-r from-amber-500 to-amber-600 px-8 py-10 text-center text-white shadow-lg sm:flex-row sm:text-left">
+          <div>
+            <h2 className="font-display text-2xl font-bold sm:text-3xl">Ready to bring MeroTable to your tables?</h2>
+            <p className="mt-1.5 text-sm text-amber-50">
+              Reach out on WhatsApp, Instagram, Facebook, or drop us a message on our Contact page.
+            </p>
+          </div>
+          <Link to="/contact" className="btn shrink-0 bg-white px-6 py-3 text-stone-900 shadow hover:bg-stone-50">
+            Contact Us <ArrowRight size={18} />
+          </Link>
+        </div>
+      </section>
+
       <footer className="border-t border-stone-200 bg-stone-900 text-stone-300">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 px-5 py-10 sm:flex-row">
           <div className="text-center sm:text-left">
@@ -151,32 +164,38 @@ export default function Landing() {
 
           <div className="flex flex-wrap items-center justify-center gap-3">
             <a
-              href={SOCIAL_LINKS.whatsappUrl}
+              href={CONTACT_INFO.whatsappUrl}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-600"
             >
               <MessageCircle size={16} />
-              <span>WhatsApp: {SOCIAL_LINKS.whatsappNumber}</span>
+              <span>WhatsApp: {CONTACT_INFO.whatsappNumber}</span>
             </a>
             <a
-              href={SOCIAL_LINKS.instagramUrl}
+              href={CONTACT_INFO.instagramUrl}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-pink-600"
             >
               <Instagram size={16} />
-              <span>{SOCIAL_LINKS.instagramHandle}</span>
+              <span>{CONTACT_INFO.instagramHandle}</span>
             </a>
             <a
-              href={SOCIAL_LINKS.facebookUrl}
+              href={CONTACT_INFO.facebookUrl}
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-blue-600"
             >
               <Facebook size={16} />
-              <span>{SOCIAL_LINKS.facebookName}</span>
+              <span>{CONTACT_INFO.facebookName}</span>
             </a>
+            <Link
+              to="/contact"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-amber-600"
+            >
+              Contact page
+            </Link>
           </div>
         </div>
       </footer>

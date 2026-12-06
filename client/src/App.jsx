@@ -5,6 +5,7 @@ import { useAuthStore } from './store/authStore.js';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import Toaster from './components/Toaster.jsx';
 import Landing from './pages/Landing.jsx';
+import Contact from './pages/Contact.jsx';
 import Login from './pages/Login.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
 import CustomerMenu from './pages/customer/CustomerMenu.jsx';
@@ -30,6 +31,7 @@ export default function App() {
     <>
       <Routes>
         <Route path="/" element={<Landing />} />
+        <Route path="/contact" element={<Contact />} />
         <Route path="/login" element={<Login />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/r/:slug/t/:qrToken" element={<CustomerMenu />} />
