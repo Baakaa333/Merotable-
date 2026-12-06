@@ -3,16 +3,12 @@ import {
   ArrowRight,
   Bell,
   ChefHat,
-  Facebook,
-  Instagram,
-  MessageCircle,
   QrCode,
   ShieldCheck,
   Store,
   Zap,
 } from 'lucide-react';
 import Logo from '../components/Logo.jsx';
-import { CONTACT_INFO } from '../lib/contact.js';
 
 /* --------------------------------------------------------------------------
  * EDIT YOUR CLIENTS & KITCHENS DIRECTLY BELOW
@@ -154,49 +150,11 @@ export default function Landing() {
       </section>
 
       <footer className="border-t border-stone-200 bg-stone-900 text-stone-300">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 px-5 py-10 sm:flex-row">
-          <div className="text-center sm:text-left">
-            <Logo dark />
-            <p className="mt-2 text-xs text-stone-400">
-              © {new Date().getFullYear()} MeroTable — made for restaurants that love their guests.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <a
-              href={CONTACT_INFO.whatsappUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-600"
-            >
-              <MessageCircle size={16} />
-              <span>WhatsApp: {CONTACT_INFO.whatsappNumber}</span>
-            </a>
-            <a
-              href={CONTACT_INFO.instagramUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-pink-600"
-            >
-              <Instagram size={16} />
-              <span>{CONTACT_INFO.instagramHandle}</span>
-            </a>
-            <a
-              href={CONTACT_INFO.facebookUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-blue-600"
-            >
-              <Facebook size={16} />
-              <span>{CONTACT_INFO.facebookName}</span>
-            </a>
-            <Link
-              to="/contact"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-amber-600"
-            >
-              Contact page
-            </Link>
-          </div>
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 py-8 sm:flex-row">
+          <Logo dark />
+          <p className="text-xs text-stone-400">
+            © {new Date().getFullYear()} MeroTable — made for restaurants that love their guests.
+          </p>
         </div>
       </footer>
     </div>
