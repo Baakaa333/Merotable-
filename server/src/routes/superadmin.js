@@ -123,10 +123,10 @@ router.put(
 
     const update = {
       heroBadge: String(b.heroBadge || '').trim(),
-      heroTitle: String(b.heroTitle || '').trim() || 'Every table,',
-      heroHighlight: String(b.heroHighlight || '').trim() || 'perfectly served.',
+      heroTitle: String(b.heroTitle || '').trim() || 'QR ordering from table',
+      heroHighlight: String(b.heroHighlight || '').trim() || 'straight to the kitchen',
       heroSubtitle: String(b.heroSubtitle || '').trim(),
-      aboutTitle: String(b.aboutTitle || '').trim() || 'Built in Itahari for modern hospitality',
+      aboutTitle: String(b.aboutTitle || '').trim() || 'Built in Itahari for everyday service',
       aboutLocation: String(b.aboutLocation || '').trim() || 'Itahari, Sunsari, Nepal',
       aboutDescription: String(b.aboutDescription || '').trim(),
       clients: cleanList(b.clients),

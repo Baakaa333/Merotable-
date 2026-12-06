@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+﻿import { useCallback, useEffect, useState } from 'react';
 import { Download, ExternalLink, Eye, LayoutGrid, Plus, Printer, Trash2 } from 'lucide-react';
 import api, { errMsg } from '../../lib/api.js';
 import { useAuthStore } from '../../store/authStore.js';
@@ -8,7 +8,7 @@ import Modal, { ConfirmDialog } from '../../components/Modal.jsx';
 import { EmptyState, Spinner, StatusBadge } from '../../components/ui.jsx';
 import { upsertById, removeById } from '../../lib/format.js';
 
-/** Draws the printable QR card to a canvas and downloads it as PNG. */
+/** Draws a clean minimalist printable QR table card to canvas and downloads PNG. */
 async function downloadCardPng(table, restaurantName) {
   const W = 800;
   const H = 1100;
@@ -26,27 +26,25 @@ async function downloadCardPng(table, restaurantName) {
 
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, W, H);
-  const grad = ctx.createLinearGradient(0, 0, W, 0);
-  grad.addColorStop(0, '#f59e0b');
-  grad.addColorStop(1, '#d97706');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, W, 230);
+  ctx.fillStyle = '#111111';
+  ctx.fillRect(0, 0, W, 224);
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 54px Georgia, serif';
-  ctx.fillText(restaurantName, W / 2, 110, W - 80);
-  ctx.font = '28px Arial, sans-serif';
-  ctx.fillText('Scan to view the menu & order', W / 2, 170);
+  ctx.font = '600 48px "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillText(restaurantName, W / 2, 108, W - 96);
+  ctx.fillStyle = '#d4d4d8';
+  ctx.font = '400 24px "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillText('Scan to view the menu and order', W / 2, 162);
 
-  ctx.drawImage(img, 100, 290, 600, 600);
+  ctx.drawImage(img, 110, 286, 580, 580);
 
-  ctx.fillStyle = '#1c1917';
-  ctx.font = 'bold 76px Arial, sans-serif';
-  ctx.fillText(table.tableNumber, W / 2, 990, W - 80);
-  ctx.fillStyle = '#a8a29e';
-  ctx.font = '24px Arial, sans-serif';
-  ctx.fillText('Powered by MeroTable', W / 2, 1050);
+  ctx.fillStyle = '#111111';
+  ctx.font = '600 64px "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillText(table.tableNumber, W / 2, 968, W - 96);
+  ctx.fillStyle = '#6b6b6b';
+  ctx.font = '400 22px "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif';
+  ctx.fillText('MeroTable', W / 2, 1032);
 
   const link = document.createElement('a');
   link.download = `${restaurantName}-${table.tableNumber}-QR.png`.replace(/\s+/g, '_');
@@ -56,14 +54,16 @@ async function downloadCardPng(table, restaurantName) {
 
 function QrCard({ table, restaurantName }) {
   return (
-    <div id="print-card" className="mx-auto w-72 overflow-hidden rounded-3xl border border-stone-200 bg-white text-center shadow-lg">
-      <div className="bg-gradient-to-r from-amber-500 to-amber-600 px-4 py-5 text-white">
-        <p className="font-display text-xl font-bold leading-tight">{restaurantName}</p>
-        <p className="mt-1 text-xs text-amber-50">Scan to view the menu &amp; order</p>
+    <div id="print-card" className="mx-auto w-full max-w-[288px] overflow-hidden rounded-[20px] border border-[#111111]/[0.12] bg-[#ffffff] text-center">
+      <div className="bg-[#111111] px-5 py-5 text-white">
+        <p className="text-lg font-medium leading-tight">{restaurantName}</p>
+        <p className="mt-1 text-xs text-zinc-300">Scan to view the menu and order</p>
       </div>
-      <img src={table.qrDataUrl} alt={`QR code for ${table.tableNumber}`} className="mx-auto mt-4 h-56 w-56" />
-      <p className="mt-2 text-3xl font-extrabold text-stone-900">{table.tableNumber}</p>
-      <p className="mb-4 mt-1 text-[11px] text-stone-400">Powered by MeroTable</p>
+      <div className="p-4 sm:p-5">
+        <img src={table.qrDataUrl} alt={`QR code for ${table.tableNumber}`} className="mx-auto h-44 w-44 sm:h-52 sm:w-52" />
+        <p className="mt-3 text-xl font-medium text-[#111111] sm:text-2xl">{table.tableNumber}</p>
+        <p className="mt-1 text-xs text-[#6b6b6b]">MeroTable</p>
+      </div>
     </div>
   );
 }
@@ -95,7 +95,6 @@ export default function Tables() {
     load();
   }, [load]);
 
-  // Live status updates (merge into existing rows to keep the generated QR data).
   useSocket({
     token,
     events: {
@@ -142,49 +141,73 @@ export default function Tables() {
 
   return (
     <div className="space-y-6">
-      <form onSubmit={addTable} className="card space-y-3 p-5">
-        <h2 className="text-sm font-bold uppercase tracking-wide text-stone-700">Add a new table</h2>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-[180px] flex-1">
-            <label className="label" htmlFor="tn">Table name / number</label>
-            <input id="tn" required className="input" placeholder="e.g. Table 6 or Garden 3" value={form.tableNumber} onChange={(e) => setForm({ ...form, tableNumber: e.target.value })} />
+      <form onSubmit={addTable} className="card space-y-3.5 p-4 sm:p-5">
+        <h2 className="text-[15px] font-medium text-[#111111]">Add a table</h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_7rem_auto] sm:items-end">
+          <div className="min-w-0">
+            <label className="label" htmlFor="tn">Table name or number</label>
+            <input
+              id="tn"
+              required
+              className="input"
+              placeholder="Table 6 or Garden 3"
+              value={form.tableNumber}
+              onChange={(e) => setForm({ ...form, tableNumber: e.target.value })}
+            />
           </div>
-          <div className="w-28">
+          <div>
             <label className="label" htmlFor="cap">Seats</label>
-            <input id="cap" type="number" min="1" max="100" className="input" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} />
+            <input
+              id="cap"
+              type="number"
+              min="1"
+              max="100"
+              className="input font-mono tabular-nums"
+              value={form.capacity}
+              onChange={(e) => setForm({ ...form, capacity: e.target.value })}
+            />
           </div>
-          <button className="btn-primary" disabled={adding}>
-            <Plus size={18} /> {adding ? 'Adding…' : 'Add table'}
+          <button type="submit" className="btn-primary h-10 w-full sm:w-auto" disabled={adding}>
+            <Plus size={16} strokeWidth={1.5} /> {adding ? 'Adding…' : 'Add table'}
           </button>
         </div>
       </form>
 
-      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{error}</div>}
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-[#b91c1c]">
+          {error}
+        </div>
+      )}
 
       {loading ? (
         <Spinner />
       ) : tables.length === 0 ? (
-        <EmptyState icon={LayoutGrid} title="No tables yet" hint="Add your first table above to generate a QR code." />
+        <EmptyState icon={LayoutGrid} title="No tables yet" hint="Add your first table above to generate its scannable QR code." />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {tables.map((t) => (
-            <div key={t._id} className="card flex items-center gap-4 p-4">
-              <button onClick={() => setPreview(t)} className="shrink-0 overflow-hidden rounded-xl border border-stone-200" aria-label={`View QR for ${t.tableNumber}`}>
-                <img src={t.qrDataUrl} alt="" className="h-24 w-24" />
+            <div key={t._id} className="card flex flex-col gap-3 p-4 min-[380px]:flex-row min-[380px]:items-center sm:gap-4">
+              <button
+                type="button"
+                onClick={() => setPreview(t)}
+                className="shrink-0 self-start overflow-hidden rounded-xl border border-[#111111]/10 bg-[#ffffff] p-1 transition-colors hover:border-[#111111]/25 min-[380px]:self-center"
+                aria-label={`View QR for ${t.tableNumber}`}
+              >
+                <img src={t.qrDataUrl} alt="" className="h-16 w-16 sm:h-20 sm:w-20" />
               </button>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-lg font-extrabold text-stone-900">{t.tableNumber}</p>
-                <p className="mb-2 text-xs font-semibold text-stone-500">{t.capacity} seats</p>
-                <StatusBadge status={t.status} label={t.status === 'calling' ? 'Calling staff' : t.status} />
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <a href={t.path || t.url} target="_blank" rel="noreferrer" className="btn-primary !px-3 !py-1.5 text-xs">
-                    <ExternalLink size={14} /> Open menu
+                <p className="truncate text-base font-medium text-[#111111]">{t.tableNumber}</p>
+                <p className="mb-2 text-xs text-[#6b6b6b]">{t.capacity} seats</p>
+                <StatusBadge status={t.status} label={t.status === 'calling' ? 'Calling staff' : undefined} />
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  <a href={t.path || t.url} target="_blank" rel="noreferrer" className="btn-primary btn-sm">
+                    <ExternalLink size={13} strokeWidth={1.5} /> Menu
                   </a>
-                  <button type="button" onClick={() => setPreview(t)} className="btn-secondary !px-3 !py-1.5 text-xs">
-                    <Eye size={14} /> QR card
+                  <button type="button" onClick={() => setPreview(t)} className="btn-secondary btn-sm">
+                    <Eye size={13} strokeWidth={1.5} /> QR card
                   </button>
-                  <button type="button" onClick={() => setConfirmDelete(t)} className="btn-danger !px-3 !py-1.5 text-xs">
-                    <Trash2 size={14} /> Delete
+                  <button type="button" onClick={() => setConfirmDelete(t)} className="btn-danger btn-sm">
+                    <Trash2 size={13} strokeWidth={1.5} /> Delete
                   </button>
                 </div>
               </div>
@@ -195,18 +218,22 @@ export default function Tables() {
 
       <Modal open={Boolean(preview)} onClose={() => setPreview(null)} title="Printable QR card" width="max-w-md">
         {preview && (
-          <div className="space-y-4 bg-stone-50 p-5">
+          <div className="space-y-4 bg-[#fafafa] p-4 sm:p-5">
             <QrCard table={preview} restaurantName={restaurant?.name || 'MeroTable'} />
-            <p className="break-all text-center text-xs text-stone-400">{preview.url}</p>
+            <p className="break-all text-center font-mono text-[11px] text-[#6b6b6b]">{preview.url}</p>
             <div className="flex flex-wrap justify-center gap-2">
               <a href={preview.path || preview.url} target="_blank" rel="noreferrer" className="btn-secondary">
-                <ExternalLink size={16} /> Open menu
+                <ExternalLink size={15} strokeWidth={1.5} /> Open menu
               </a>
               <button type="button" onClick={() => window.print()} className="btn-secondary">
-                <Printer size={16} /> Print
+                <Printer size={15} strokeWidth={1.5} /> Print
               </button>
-              <button type="button" onClick={() => downloadCardPng(preview, restaurant?.name || 'MeroTable').catch(() => toast.error('Could not create the image'))} className="btn-primary">
-                <Download size={16} /> Download PNG
+              <button
+                type="button"
+                onClick={() => downloadCardPng(preview, restaurant?.name || 'MeroTable').catch(() => toast.error('Could not create the image'))}
+                className="btn-primary"
+              >
+                <Download size={15} strokeWidth={1.5} /> Download PNG
               </button>
             </div>
           </div>
@@ -215,7 +242,7 @@ export default function Tables() {
 
       <ConfirmDialog
         open={Boolean(confirmDelete)}
-        title={`Delete ${confirmDelete?.tableNumber || 'table'}?`}
+        title={`Delete ${confirmDelete?.tableNumber || 'table'}`}
         message="This table and its QR code will be permanently removed. Occupied or calling tables must be cleared first."
         confirmLabel="Delete table"
         busy={deleting}

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
@@ -6,12 +6,8 @@ import {
   ConciergeBell,
   Eye,
   EyeOff,
-  KeyRound,
   LayoutDashboard,
-  Lock,
-  LogIn,
   LogOut,
-  Mail,
   ShieldCheck,
 } from 'lucide-react';
 import Logo from '../components/Logo.jsx';
@@ -22,34 +18,19 @@ import { ROLE_HOME } from '../lib/format.js';
 
 const PORTALS = {
   staff: {
-    label: 'Staff / Waiter',
+    label: 'Staff',
     icon: ConciergeBell,
-    tagline: 'Floor service & guest calls',
-    description: 'Claim table requests, deliver ready dishes from the kitchen, and reset tables in real time.',
-    panelBg: 'from-emerald-950 via-stone-900 to-stone-950',
-    pillActive: 'bg-emerald-500 text-white shadow-sm',
-    btnCls: 'btn-success',
-    badgeCls: 'bg-emerald-500/20 text-emerald-300',
+    description: 'Claim guest calls, serve ready dishes, and clear tables.',
   },
   kitchen: {
     label: 'Kitchen',
     icon: ChefHat,
-    tagline: 'Live Kitchen Display System',
-    description: 'Track incoming order tickets with live timers, audio chimes, and one-tap stock toggles.',
-    panelBg: 'from-orange-950 via-stone-900 to-stone-950',
-    pillActive: 'bg-orange-500 text-white shadow-sm',
-    btnCls: 'btn bg-orange-500 text-white shadow-sm hover:bg-orange-600',
-    badgeCls: 'bg-orange-500/20 text-orange-300',
+    description: 'Manage incoming order tickets and item availability.',
   },
   admin: {
     label: 'Admin',
     icon: LayoutDashboard,
-    tagline: 'Restaurant control panel',
-    description: 'Manage tables & printable QR cards, menu items, live stock, team accounts, and settings.',
-    panelBg: 'from-amber-950 via-stone-900 to-stone-950',
-    pillActive: 'bg-amber-500 text-white shadow-sm',
-    btnCls: 'btn-primary',
-    badgeCls: 'bg-amber-500/20 text-amber-300',
+    description: 'Configure tables, QR cards, menu items, bills, and team.',
   },
 };
 
@@ -92,7 +73,7 @@ export default function Login() {
       const { data } = await api.post('/auth/login', { email, password });
       finishLogin(data);
     } catch (err) {
-      setError(errMsg(err, 'Login failed'));
+      setError(errMsg(err, 'Sign-in failed'));
     } finally {
       setLoading(false);
     }
@@ -111,149 +92,149 @@ export default function Login() {
     }
   };
 
-  /* -------------------- Super Admin Google-Only Screen -------------------- */
   if (isSuperAdmin) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-stone-950 via-stone-900 to-amber-950 px-4 py-10">
-        <div className="w-full max-w-md space-y-6">
+      <div className="flex min-h-screen items-center justify-center overflow-x-clip bg-[#fafafa] px-4 py-8 sm:px-6 sm:py-12">
+        <div className="w-full min-w-0 max-w-[400px] animate-copy-in space-y-6">
           <div className="flex justify-center">
-            <Logo dark size="lg" />
+            <Logo size="lg" />
           </div>
-          <div className="rounded-3xl border border-white/10 bg-white p-7 shadow-2xl sm:p-9">
-            <div className="mb-5 flex items-center gap-3.5">
-              <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-stone-900 text-amber-400 shadow">
-                <ShieldCheck size={24} />
+
+          <div className="card min-w-0 p-5 sm:p-8">
+            <div className="mb-6 flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#f5f5f5] text-[#525252]">
+                <ShieldCheck size={18} strokeWidth={1.5} />
               </span>
-              <div>
-                <h2 className="text-xl font-bold text-stone-900">Super Admin Portal</h2>
-                <p className="text-xs text-stone-500">Google Sign-In is required for platform control.</p>
+              <div className="min-w-0">
+                <h1 className="text-lg font-medium text-[#111111]">Platform admin</h1>
+                <p className="text-xs text-[#6b6b6b]">Google Sign-In is required for super admin access</p>
               </div>
             </div>
 
             {token && user && (
-              <div className="mb-4 space-y-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
-                <p className="font-medium">
-                  {location.state?.switchReason || `Signed in as ${user.name} (${user.role}).`}
-                </p>
+              <div className="mb-5 space-y-3 rounded-xl border border-[#111111]/10 bg-[#fafafa] p-4 text-xs text-[#525252]">
+                <p className="break-words">{location.state?.switchReason || `Signed in as ${user.name} (${user.role}).`}</p>
                 <div className="flex flex-wrap gap-2">
-                  <Link to={ROLE_HOME[user.role] || '/'} className="btn-primary !px-3 !py-1.5 text-xs">
-                    Continue as {user.name} <ArrowRight size={14} />
+                  <Link to={ROLE_HOME[user.role] || '/'} className="btn-primary btn-sm min-h-[36px]">
+                    Continue as {user.name} <ArrowRight size={14} strokeWidth={1.5} />
                   </Link>
-                  <button type="button" onClick={logout} className="btn-secondary !px-3 !py-1.5 text-xs">
-                    <LogOut size={14} /> Sign out
+                  <button type="button" onClick={logout} className="btn-secondary btn-sm min-h-[36px]">
+                    <LogOut size={14} strokeWidth={1.5} /> Sign out
                   </button>
                 </div>
               </div>
             )}
 
-            {error && <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">{error}</div>}
+            {error && (
+              <div className="mb-4 break-words rounded-[10px] border border-[#b91c1c]/20 bg-[#fdecec] px-4 py-3 text-sm font-medium text-[#b91c1c]">
+                {error}
+              </div>
+            )}
 
-            <GoogleAuthButton onCredential={handleSuperAdminGoogle} label="Sign in with Google" text="signin_with" disabled={loading} />
+            <div className="max-w-full overflow-x-auto">
+              <GoogleAuthButton onCredential={handleSuperAdminGoogle} label="Sign in with Google" text="signin_with" disabled={loading} />
+            </div>
           </div>
         </div>
       </div>
     );
   }
 
-  /* -------------------- Split-Screen Team Sign-In UI -------------------- */
   const active = PORTALS[portal];
-  const ActiveIcon = active.icon;
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-stone-100 px-4 py-8">
-      <div className="grid w-full max-w-4xl overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-xl lg:grid-cols-[1.05fr_1.15fr]">
-        {/* Left Role Showcase Panel */}
-        <div className={`flex flex-col justify-between bg-gradient-to-br ${active.panelBg} p-8 text-white transition-all duration-300`}>
-          <div>
-            <Logo dark size="lg" />
-            <div className={`mt-10 inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-semibold ${active.badgeCls}`}>
-              <ActiveIcon size={14} /> {active.tagline}
-            </div>
-            <h1 className="mt-4 font-display text-3xl font-bold leading-snug">
-              {active.label} Workspace
-            </h1>
-            <p className="mt-3 text-sm leading-relaxed text-stone-300">
-              {active.description}
-            </p>
-          </div>
-
-          <div className="mt-10 border-t border-white/10 pt-5">
-            <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-stone-400">Select workspace</p>
-            <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-white/5 p-1.5">
-              {Object.entries(PORTALS).map(([key, cfg]) => {
-                const Icon = cfg.icon;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setPortal(key)}
-                    className={`flex flex-col items-center gap-1 rounded-xl px-2 py-2.5 text-xs font-semibold transition ${
-                      portal === key ? cfg.pillActive : 'text-stone-400 hover:bg-white/5 hover:text-white'
-                    }`}
-                  >
-                    <Icon size={16} />
-                    <span>{key === 'staff' ? 'Staff' : cfg.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+    <div className="flex min-h-screen items-center justify-center overflow-x-clip bg-[#fafafa] px-4 py-8 sm:px-6 sm:py-12">
+      <div className="w-full min-w-0 max-w-[420px] animate-copy-in space-y-6">
+        <div className="flex justify-center">
+          <Logo size="lg" />
         </div>
 
-        {/* Right Sign-In Form */}
-        <div className="flex flex-col justify-center p-6 sm:p-10">
-          <form onSubmit={submit} className="space-y-5">
-            <div>
-              <h2 className="text-2xl font-extrabold tracking-tight text-stone-900">Sign in</h2>
-              <p className="mt-1 text-sm text-stone-500">Enter your email and password to open your dashboard.</p>
-            </div>
+        <div className="card min-w-0 p-5 sm:p-8">
+          <div className="mb-6">
+            <h1 className="text-2xl font-medium text-[#111111]">Sign in</h1>
+            <p className="mt-1 text-sm text-[#6b6b6b]">{active.description}</p>
+          </div>
 
+          <div className="mb-6 grid grid-cols-3 gap-1 rounded-[10px] bg-[#f5f5f5] p-1" role="tablist" aria-label="Workspace">
+            {Object.entries(PORTALS).map(([key, cfg]) => {
+              const Icon = cfg.icon;
+              const selected = portal === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setPortal(key)}
+                  className={`flex min-h-[40px] min-w-0 items-center justify-center gap-1 rounded-md px-1.5 text-xs font-medium transition-colors sm:gap-1.5 sm:px-2 ${
+                    selected
+                      ? 'bg-[#ffffff] text-[#111111] shadow-[0_1px_2px_rgba(31,27,22,0.06)]'
+                      : 'text-[#525252] hover:text-[#111111]'
+                  }`}
+                >
+                  <Icon size={15} strokeWidth={1.5} className={`shrink-0 ${selected ? 'text-[#c1121f]' : ''}`} />
+                  <span className="truncate">{cfg.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <form onSubmit={submit} className="space-y-4">
             {token && user && (
-              <div className="space-y-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                <p className="font-medium">
-                  {location.state?.switchReason || `You are currently signed in as ${user.name} (${user.role}). Sign in below with another account, or confirm to continue.`}
+              <div className="space-y-3 rounded-xl border border-[#111111]/10 bg-[#fafafa] p-4 text-xs text-[#525252]">
+                <p className="break-words">
+                  {location.state?.switchReason || `Signed in as ${user.name} (${user.role}). Sign in below to switch accounts.`}
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  <Link to={ROLE_HOME[user.role] || '/'} className="btn-primary !px-3 !py-1.5 text-xs">
-                    Continue as {user.name} <ArrowRight size={14} />
+                  <Link to={ROLE_HOME[user.role] || '/'} className="btn-primary btn-sm min-h-[36px]">
+                    Continue as {user.name} <ArrowRight size={14} strokeWidth={1.5} />
                   </Link>
-                  <button type="button" onClick={logout} className="btn-secondary !px-3 !py-1.5 text-xs">
-                    <LogOut size={14} /> Sign out
+                  <button type="button" onClick={logout} className="btn-secondary btn-sm min-h-[36px]">
+                    <LogOut size={14} strokeWidth={1.5} /> Sign out
                   </button>
                 </div>
               </div>
             )}
 
-            {error && <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">{error}</div>}
+            {error && (
+              <div className="break-words rounded-[10px] border border-[#b91c1c]/20 bg-[#fdecec] px-4 py-3 text-sm font-medium text-[#b91c1c]">
+                {error}
+              </div>
+            )}
 
             <div>
-              <label className="label" htmlFor="email">Email address</label>
-              <div className="relative">
-                <Mail size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
-                <input
-                  id="email"
-                  type="email"
-                  required
-                  autoComplete="username"
-                  placeholder="you@restaurant.com"
-                  className="input pl-10"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
+              <label className="label" htmlFor="email">Email</label>
+              <input
+                id="email"
+                type="email"
+                required
+                autoComplete="username"
+                placeholder="you@restaurant.com"
+                className="input h-11"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
             </div>
 
             <div>
-              <label className="label" htmlFor="password">Password</label>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <label className="text-[13px] font-medium text-[#525252]" htmlFor="password">Password</label>
+                <Link
+                  to="/forgot-password"
+                  state={{ email }}
+                  className="text-xs font-medium text-[#525252] transition-colors hover:text-[#c1121f]"
+                >
+                  Forgot password
+                </Link>
+              </div>
               <div className="relative">
-                <Lock size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
                 <input
                   id="password"
                   type={showPw ? 'text' : 'password'}
                   required
                   autoComplete="current-password"
-                  placeholder="••••••••"
-                  className="input pl-10 pr-10"
+                  placeholder="Enter password"
+                  className="input h-11 pr-11"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                 />
@@ -261,20 +242,16 @@ export default function Login() {
                   type="button"
                   onClick={() => setShowPw((v) => !v)}
                   aria-label={showPw ? 'Hide password' : 'Show password'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700"
+                  className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-[#6b6b6b] transition-colors hover:text-[#111111]"
                 >
-                  {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPw ? <EyeOff size={16} strokeWidth={1.5} /> : <Eye size={16} strokeWidth={1.5} />}
                 </button>
               </div>
             </div>
 
-            <button type="submit" disabled={loading} className={`${active.btnCls} w-full py-3 text-base`}>
-              <LogIn size={18} /> {loading ? 'Signing in…' : 'Sign in'}
+            <button type="submit" disabled={loading} className="btn-primary h-11 w-full">
+              {loading ? 'Signing in…' : 'Sign in'}
             </button>
-
-            <Link to="/forgot-password" state={{ email }} className="btn-secondary w-full">
-              <KeyRound size={16} /> Forgot password?
-            </Link>
           </form>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { Minus, Plus, ShoppingBag, StickyNote, Trash2, UtensilsCrossed } from 'lucide-react';
+﻿import { Minus, Plus, ShoppingBag, Trash2, UtensilsCrossed } from 'lucide-react';
 import Modal from '../../components/Modal.jsx';
 import { VegBadge } from '../../components/ui.jsx';
 import { formatMoney } from '../../lib/format.js';
@@ -9,26 +9,26 @@ export default function CartDrawer({ open, onClose, lines, restaurant, cart, onP
   const money = (n) => formatMoney(n, restaurant.currency);
 
   return (
-    <Modal open={open} onClose={onClose} title="Confirm Your Order" variant="sheet" width="max-w-xl">
+    <Modal open={open} onClose={onClose} title="Confirm order" variant="sheet" width="max-w-xl">
       {lines.length === 0 ? (
-        <div className="flex flex-col items-center px-6 py-14 text-stone-400">
-          <ShoppingBag size={36} className="mb-3" />
-          <p className="font-semibold">Your cart is empty</p>
+        <div className="flex flex-col items-center px-6 py-14 text-[#6b6b6b]">
+          <ShoppingBag size={24} strokeWidth={1.5} className="mb-3 text-[#6b6b6b]" />
+          <p className="text-sm font-medium text-[#111111]">Your cart is empty</p>
         </div>
       ) : (
         <div className="flex flex-col">
           {closedMessage && (
-            <div className="mx-5 mt-4 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
+            <div className="mx-4 mt-4 rounded-xl border border-[#a16207]/20 bg-[#fef6e4] px-3.5 py-3 text-xs font-medium text-[#a16207] sm:mx-5 sm:px-4">
               {closedMessage}
             </div>
           )}
 
-          <ul className="divide-y divide-stone-100 px-5">
+          <ul className="divide-y divide-[#111111]/[0.08] px-4 sm:px-5">
             {lines.map(({ item, quantity, notes }) => (
-              <li key={item._id} className="py-4">
+              <li key={item._id} className="py-3.5 sm:py-4">
                 <div className="flex items-start gap-3">
-                  <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-amber-50 text-amber-500">
-                    <UtensilsCrossed size={18} />
+                  <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-[#f5f5f5] text-[#6b6b6b] sm:h-12 sm:w-12">
+                    <UtensilsCrossed size={16} strokeWidth={1.5} />
                     {item.imageUrl && (
                       <img
                         src={item.imageUrl}
@@ -38,65 +38,83 @@ export default function CartDrawer({ open, onClose, lines, restaurant, cart, onP
                       />
                     )}
                   </div>
+
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <VegBadge isVeg={item.isVeg} />
-                      <p className="truncate font-bold text-stone-900">{item.name}</p>
-                    </div>
-                    <p className="text-xs text-stone-500">{money(item.price)} each</p>
-                    {!item.isAvailable && (
-                      <p className="mt-1 text-xs font-bold text-red-600">Out of stock — remove to continue</p>
-                    )}
-                  </div>
-                  <div className="flex flex-col items-end gap-1.5">
-                    <p className="font-extrabold text-stone-900">{money(item.price * quantity)}</p>
-                    <div className="flex items-center gap-1 rounded-xl border border-stone-200 bg-stone-50">
-                      <button type="button" onClick={() => cart.decrement(item._id)} aria-label="Decrease" className="p-1.5 text-stone-600">
-                        <Minus size={14} />
-                      </button>
-                      <span className="w-6 text-center text-sm font-bold">{quantity}</span>
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5 pt-0.5">
+                        <VegBadge isVeg={item.isVeg} />
+                        <p className="truncate text-sm font-medium text-[#111111]">{item.name}</p>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => cart.add(item._id)}
-                        disabled={!item.isAvailable}
-                        aria-label="Increase"
-                        className="p-1.5 text-stone-600 disabled:opacity-30"
+                        onClick={() => cart.remove(item._id)}
+                        aria-label={`Remove ${item.name}`}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[#6b6b6b] transition-colors hover:bg-[#f5f5f5] hover:text-[#b91c1c]"
                       >
-                        <Plus size={14} />
+                        <Trash2 size={15} strokeWidth={1.5} />
                       </button>
                     </div>
+
+                    {!item.isAvailable && (
+                      <p className="mt-1 text-xs font-medium text-[#b91c1c]">Out of stock — remove to continue</p>
+                    )}
+
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-mono text-xs tabular-nums text-[#6b6b6b]">{money(item.price)} each</p>
+                      <div className="flex items-center gap-2.5">
+                        <p className="font-mono text-sm font-medium tabular-nums text-[#111111]">
+                          {money(item.price * quantity)}
+                        </p>
+                        <div className="flex items-center rounded-lg border border-[#111111]/10 bg-[#fafafa]">
+                          <button
+                            type="button"
+                            onClick={() => cart.decrement(item._id)}
+                            aria-label={`Decrease ${item.name}`}
+                            className="flex h-7 w-7 items-center justify-center text-[#525252] hover:text-[#111111]"
+                          >
+                            <Minus size={14} strokeWidth={1.5} />
+                          </button>
+                          <span className="w-6 text-center font-mono text-xs font-medium tabular-nums text-[#111111]">
+                            {quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => cart.add(item._id)}
+                            disabled={!item.isAvailable}
+                            aria-label={`Increase ${item.name}`}
+                            className="flex h-7 w-7 items-center justify-center text-[#525252] hover:text-[#111111] disabled:opacity-35"
+                          >
+                            <Plus size={14} strokeWidth={1.5} />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                  <button type="button" onClick={() => cart.remove(item._id)} aria-label="Remove" className="mt-1 text-stone-300 hover:text-red-500">
-                    <Trash2 size={16} />
-                  </button>
                 </div>
 
-                <div className="relative mt-2.5">
-                  <StickyNote size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
-                  <input
-                    value={notes}
-                    onChange={(e) => cart.setNotes(item._id, e.target.value)}
-                    placeholder="Special instruction (e.g. Less spicy, extra hot)"
-                    maxLength={200}
-                    className="input !py-2 pl-9 text-xs"
-                  />
-                </div>
+                <input
+                  value={notes}
+                  onChange={(e) => cart.setNotes(item._id, e.target.value)}
+                  placeholder="Kitchen note (e.g. less spicy, no onions)"
+                  maxLength={200}
+                  className="input mt-3 h-9 text-xs"
+                />
               </li>
             ))}
           </ul>
 
-          <div className="sticky bottom-0 border-t border-stone-200 bg-white px-5 pb-5 pt-4 safe-bottom">
-            <div className="mb-4 flex items-center justify-between text-lg font-extrabold text-stone-900">
-              <span>Total Amount</span>
-              <span className="text-emerald-700">{money(total)}</span>
+          <div className="safe-bottom sticky bottom-0 border-t border-[#111111]/[0.08] bg-[#ffffff] px-4 pb-5 pt-4 sm:px-5">
+            <div className="mb-4 flex items-center justify-between">
+              <span className="text-sm font-medium text-[#525252]">Total</span>
+              <span className="font-mono text-lg font-medium tabular-nums text-[#111111]">{money(total)}</span>
             </div>
             <button
               type="button"
               onClick={onPlace}
               disabled={placing || hasUnavailable || disabled}
-              className="btn w-full rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 py-3.5 text-base font-extrabold text-white shadow-lg shadow-orange-500/30 hover:brightness-105 disabled:opacity-50"
+              className="btn-primary h-12 w-full text-[15px]"
             >
-              {placing ? 'Sending to kitchen…' : 'Confirm your order'}
+              {placing ? 'Sending to kitchen…' : 'Send order to kitchen'}
             </button>
           </div>
         </div>

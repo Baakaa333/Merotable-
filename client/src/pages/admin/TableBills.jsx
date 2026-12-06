@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+﻿import { useCallback, useEffect, useState } from 'react';
 import { History, LayoutGrid, Printer, ReceiptText, RotateCcw, XCircle } from 'lucide-react';
 import api, { errMsg } from '../../lib/api.js';
 import { useAuthStore } from '../../store/authStore.js';
 import { useSocket } from '../../hooks/useSocket.js';
 import { toast } from '../../store/toastStore.js';
 import { ConfirmDialog } from '../../components/Modal.jsx';
-import { EmptyState, Spinner, StatusBadge } from '../../components/ui.jsx';
+import { EmptyState, Spinner, StatusBadge, TableTag } from '../../components/ui.jsx';
 import { formatMoney, formatTime, removeById, upsertById } from '../../lib/format.js';
 
 export default function TableBills() {
@@ -75,7 +75,13 @@ export default function TableBills() {
           const existing = prev.find((t) => String(t._id) === String(table._id));
           const sameSession = existing && existing.activeSessionId === table.activeSessionId;
           const merged = sameSession
-            ? { ...existing, ...table, orders: table.orders ?? existing.orders ?? [], billTotal: table.billTotal ?? existing.billTotal ?? 0, itemCount: table.itemCount ?? existing.itemCount ?? 0 }
+            ? {
+                ...existing,
+                ...table,
+                orders: table.orders ?? existing.orders ?? [],
+                billTotal: table.billTotal ?? existing.billTotal ?? 0,
+                itemCount: table.itemCount ?? existing.itemCount ?? 0,
+              }
             : { ...table, orders: table.orders ?? [], billTotal: table.billTotal ?? 0, itemCount: table.itemCount ?? 0 };
           return upsertById(prev, merged);
         }),
@@ -95,7 +101,7 @@ export default function TableBills() {
         setHistory((prev) => (prev.some((b) => b._id === data.history._id) ? prev : [data.history, ...prev]));
       }
       setConfirmClear(null);
-      toast.success(`${confirmClear.tableNumber} marked paid, saved to history & reset`);
+      toast.success(`${confirmClear.tableNumber} marked paid and archived`);
     } catch (err) {
       toast.error(errMsg(err));
     } finally {
@@ -122,7 +128,7 @@ export default function TableBills() {
 
   if (loading) return <Spinner />;
   if (tables.length === 0) {
-    return <EmptyState icon={LayoutGrid} title="No tables yet" hint="Add tables in the Tables & QR tab first." />;
+    return <EmptyState icon={LayoutGrid} title="No tables yet" hint="Add tables in Tables & QR first." />;
   }
 
   const selected = tables.find((t) => t._id === selectedId) || tables[0];
@@ -135,151 +141,158 @@ export default function TableBills() {
 
   return (
     <div className="space-y-8">
-      <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
-      {/* Left column: Different Tables selector */}
-      <section className="space-y-2.5">
-        <h2 className="text-xs font-bold uppercase tracking-wider text-stone-500">Select a table ({tables.length})</h2>
-        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-1">
-          {tables.map((t) => {
-            const active = selected?._id === t._id;
-            return (
-              <button
-                key={t._id}
-                type="button"
-                onClick={() => setSelectedId(t._id)}
-                className={`flex items-center justify-between gap-3 rounded-2xl border-2 p-4 text-left transition ${
-                  active
-                    ? 'border-amber-500 bg-amber-50/70 shadow-sm'
-                    : 'border-stone-200 bg-white hover:border-amber-300'
-                }`}
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-base font-extrabold text-stone-900">{t.tableNumber}</p>
-                  <div className="mt-1 flex items-center gap-2">
-                    <StatusBadge status={t.status} label={t.status === 'calling' ? 'Calling' : t.status} />
+      <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
+        {/* Table selector */}
+        <section className="space-y-2.5">
+          <p className="text-[13px] font-medium text-[#6b6b6b]">Tables ({tables.length})</p>
+          <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 lg:grid-cols-1">
+            {tables.map((t) => {
+              const active = selected?._id === t._id;
+              return (
+                <button
+                  key={t._id}
+                  type="button"
+                  onClick={() => setSelectedId(t._id)}
+                  className={`flex items-center justify-between gap-2.5 rounded-xl border p-3 text-left transition-colors sm:gap-3 sm:p-3.5 ${
+                    active
+                      ? 'border-[#111111] bg-[#ffffff]'
+                      : 'border-[#111111]/10 bg-[#ffffff] hover:border-[#111111]/20'
+                  }`}
+                >
+                  <div className="min-w-0 space-y-1">
+                    <p className="truncate text-sm font-medium text-[#111111]">{t.tableNumber}</p>
+                    <StatusBadge status={t.status} label={t.status === 'calling' ? 'Calling' : undefined} />
                   </div>
-                </div>
-                <div className="shrink-0 text-right">
-                  <p className={`text-base font-extrabold ${(t.billTotal || 0) > 0 ? 'text-emerald-700' : 'text-stone-400'}`}>
-                    {formatMoney(t.billTotal || 0, currency)}
-                  </p>
-                  <p className="text-[11px] font-semibold text-stone-400">
-                    {t.itemCount || 0} {(t.itemCount || 0) === 1 ? 'item' : 'items'}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+                  <div className="shrink-0 text-right">
+                    <p className={`font-mono text-sm font-medium tabular-nums ${(t.billTotal || 0) > 0 ? 'text-[#111111]' : 'text-[#6b6b6b]'}`}>
+                      {formatMoney(t.billTotal || 0, currency)}
+                    </p>
+                    <p className="text-xs text-[#6b6b6b]">
+                      {t.itemCount || 0} {(t.itemCount || 0) === 1 ? 'item' : 'items'}
+                    </p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
 
-      {/* Right column: Selected table's full order listing & bill */}
-      <section className="card h-fit overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-100 bg-stone-50 px-6 py-4">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h2 className="text-xl font-extrabold text-stone-900">{selected.tableNumber}</h2>
-              <StatusBadge status={selected.status} label={selected.status === 'calling' ? 'Calling staff' : selected.status} />
+        {/* Selected table bill */}
+        <section className="card h-fit overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#111111]/[0.08] bg-[#fafafa] px-4 py-3.5 sm:px-5 sm:py-4">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <TableTag number={selected.tableNumber} status={selected.status} />
+                <StatusBadge status={selected.status} label={selected.status === 'calling' ? 'Calling staff' : undefined} />
+              </div>
+              <p className="text-xs text-[#6b6b6b]">{selected.capacity} seats · Live session bill</p>
             </div>
-            <p className="mt-0.5 text-xs text-stone-500">{selected.capacity} seats · Live session bill</p>
+            <div className="text-left sm:text-right">
+              <p className="text-xs text-[#6b6b6b]">Table total</p>
+              <p className="font-mono text-xl font-medium tabular-nums text-[#15803d] sm:text-2xl">
+                {formatMoney(selected.billTotal || 0, currency)}
+              </p>
+            </div>
           </div>
-          <div className="text-right">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-stone-400">Table Total</p>
-            <p className="text-2xl font-extrabold text-emerald-700">{formatMoney(selected.billTotal || 0, currency)}</p>
-          </div>
-        </div>
 
-        <div className="p-6">
-          {selectedOrders.length === 0 ? (
-            <EmptyState icon={ReceiptText} title={`No orders on ${selected.tableNumber}`} hint="Orders placed at this table will appear here with the live total." />
-          ) : (
-            <div id="print-card" className="space-y-5">
-              {/* Itemized Bill Summary */}
-              <div>
-                <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-stone-400">
-                  All Ordered Items ({allItems.reduce((s, i) => s + i.quantity, 0)})
-                </h3>
-                <div className="overflow-hidden rounded-2xl border border-stone-200">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b border-stone-100 bg-stone-50 text-xs uppercase text-stone-500">
+          <div className="p-4 sm:p-5">
+            {selectedOrders.length === 0 ? (
+              <EmptyState icon={ReceiptText} title={`No orders on ${selected.tableNumber}`} hint="Orders placed at this table appear here with the live total." />
+            ) : (
+              <div id="print-card" className="space-y-5">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[460px] text-left text-sm">
+                    <thead className="border-b border-[#111111]/10 text-xs font-medium text-[#6b6b6b]">
                       <tr>
-                        <th className="px-4 py-2.5">Item</th>
-                        <th className="px-4 py-2.5 text-center">Qty</th>
-                        <th className="px-4 py-2.5">Status</th>
-                        <th className="px-4 py-2.5 text-right">Amount</th>
-                        <th className="px-4 py-2.5 text-right">Action</th>
+                        <th className="pb-2.5 pr-4 font-medium">Item ({allItems.reduce((s, i) => s + i.quantity, 0)})</th>
+                        <th className="px-3 pb-2.5 text-center font-medium">Qty</th>
+                        <th className="px-3 pb-2.5 font-medium">Status</th>
+                        <th className="px-3 pb-2.5 text-right font-medium">Amount</th>
+                        <th className="pb-2.5 pl-3 text-right font-medium">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-stone-100">
+                    <tbody className="divide-y divide-[#111111]/[0.08]">
                       {allItems.map((it) => (
                         <tr key={`${it.orderId}-${it.itemIndex}`}>
-                          <td className="px-4 py-2.5 font-semibold text-stone-800">
+                          <td className="py-3 pr-4 font-medium text-[#111111]">
                             {it.name}
-                            {it.notes && <span className="block text-xs font-normal italic text-stone-400">“{it.notes}”</span>}
+                            {it.notes && <span className="block text-xs font-normal text-[#6b6b6b]">Note: {it.notes}</span>}
                           </td>
-                          <td className="px-4 py-2.5 text-center font-bold text-stone-700">{it.quantity}</td>
-                          <td className="px-4 py-2.5"><StatusBadge status={it.status} /></td>
-                          <td className="px-4 py-2.5 text-right font-bold text-stone-900">{formatMoney(it.price * it.quantity, currency)}</td>
-                          <td className="px-4 py-2.5 text-right">
+                          <td className="px-3 py-3 text-center font-mono text-xs tabular-nums text-[#525252]">{it.quantity}</td>
+                          <td className="px-3 py-3"><StatusBadge status={it.status} /></td>
+                          <td className="px-3 py-3 text-right font-mono text-xs font-medium tabular-nums text-[#111111]">
+                            {formatMoney(it.price * it.quantity, currency)}
+                          </td>
+                          <td className="py-3 pl-3 text-right">
                             <button
                               type="button"
-                              onClick={() => setConfirmCancelItem({ orderId: it.orderId, itemIndex: it.itemIndex, name: it.name, tableNumber: selected.tableNumber })}
-                              className="btn-danger !px-2.5 !py-1 text-xs"
+                              onClick={() =>
+                                setConfirmCancelItem({
+                                  orderId: it.orderId,
+                                  itemIndex: it.itemIndex,
+                                  name: it.name,
+                                  tableNumber: selected.tableNumber,
+                                })
+                              }
+                              className="btn-danger btn-sm"
                             >
-                              <XCircle size={13} /> Cancel
+                              <XCircle size={13} strokeWidth={1.5} /> Cancel
                             </button>
                           </td>
                         </tr>
                       ))}
                     </tbody>
-                    <tfoot className="border-t-2 border-stone-200 bg-emerald-50/70">
+                    <tfoot className="border-t border-[#111111]/10">
                       <tr>
-                        <td colSpan={4} className="px-4 py-3 text-base font-extrabold text-emerald-950">Grand Total</td>
-                        <td className="px-4 py-3 text-right text-lg font-extrabold text-emerald-700">
+                        <td colSpan={3} className="pt-3.5 text-sm font-medium text-[#111111]">Grand total</td>
+                        <td className="px-3 pt-3.5 text-right font-mono text-base font-medium tabular-nums text-[#15803d]">
                           {formatMoney(selected.billTotal || 0, currency)}
                         </td>
+                        <td />
                       </tr>
                     </tfoot>
                   </table>
                 </div>
-              </div>
 
-              {/* Actions */}
-              <div className="flex flex-wrap justify-end gap-2.5 border-t border-stone-100 pt-4">
-                <button type="button" onClick={() => window.print()} className="btn-secondary">
-                  <Printer size={16} /> Print bill
-                </button>
-                <button type="button" onClick={() => setConfirmClear(selected)} className="btn-success">
-                  <RotateCcw size={16} /> Mark Paid &amp; Clear Table
-                </button>
+                <div className="flex flex-col gap-2 border-t border-[#111111]/[0.08] pt-4 sm:flex-row sm:flex-wrap sm:justify-end">
+                  <button type="button" onClick={() => window.print()} className="btn-secondary w-full sm:w-auto">
+                    <Printer size={15} strokeWidth={1.5} /> Print bill
+                  </button>
+                  <button type="button" onClick={() => setConfirmClear(selected)} className="btn-success w-full sm:w-auto">
+                    <RotateCcw size={15} strokeWidth={1.5} /> Mark paid &amp; clear
+                  </button>
+                </div>
               </div>
-            </div>
-          )}
-        </div>
-      </section>
+            )}
+          </div>
+        </section>
       </div>
 
-      {/* Saved Cleared Table Bill History */}
+      {/* Cleared Table History */}
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-base font-bold text-stone-900">
-            <History size={18} className="text-amber-500" /> Cleared Table History
-            <span className="badge bg-stone-200 text-stone-700">{visibleHistory.length}</span>
-          </h2>
-          <div className="flex gap-1 rounded-xl bg-stone-200/70 p-1 text-xs font-semibold">
+          <div className="flex items-center gap-2">
+            <h2 className="text-[15px] font-medium text-[#111111]">Cleared bill history</h2>
+            <span className="badge bg-[#f5f5f5] text-[#525252]">{visibleHistory.length}</span>
+          </div>
+          <div className="flex gap-1 rounded-[10px] bg-[#f5f5f5] p-1 text-xs font-medium">
             <button
               type="button"
               onClick={() => setHistoryScope('selected')}
-              className={`rounded-lg px-3 py-1.5 transition ${historyScope === 'selected' ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500'}`}
+              className={`rounded-lg px-3 py-1.5 transition-colors ${
+                historyScope === 'selected' ? 'bg-[#ffffff] text-[#111111] shadow-[0_1px_2px_rgba(17,17,19,0.06)]' : 'text-[#525252]'
+              }`}
             >
               {selected.tableNumber}
             </button>
             <button
               type="button"
               onClick={() => setHistoryScope('all')}
-              className={`rounded-lg px-3 py-1.5 transition ${historyScope === 'all' ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500'}`}
+              className={`rounded-lg px-3 py-1.5 transition-colors ${
+                historyScope === 'all' ? 'bg-[#ffffff] text-[#111111] shadow-[0_1px_2px_rgba(17,17,19,0.06)]' : 'text-[#525252]'
+              }`}
             >
-              All Tables
+              All tables
             </button>
           </div>
         </div>
@@ -287,30 +300,32 @@ export default function TableBills() {
         {visibleHistory.length === 0 ? (
           <EmptyState
             icon={History}
-            title="No cleared bill history yet"
-            hint="Whenever a table with orders is cleared, its full itemized bill and total are saved here automatically."
+            title="No cleared bill history"
+            hint="When a table with orders is cleared, its itemized bill is archived here."
           />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {visibleHistory.map((b) => (
               <article key={b._id} className="card flex flex-col p-4">
-                <div className="flex items-start justify-between gap-2 border-b border-stone-100 pb-3">
-                  <div>
-                    <p className="font-extrabold text-stone-900">{b.tableNumber}</p>
-                    <p className="text-[11px] text-stone-500">
-                      Cleared {new Date(b.clearedAt).toLocaleDateString()} at {formatTime(b.clearedAt)}
-                      {b.clearedByName ? ` · by ${b.clearedByName}` : ''}
+                <div className="flex items-start justify-between gap-2 border-b border-[#111111]/[0.08] pb-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-[#111111]">{b.tableNumber}</p>
+                    <p className="text-xs text-[#6b6b6b]">
+                      {new Date(b.clearedAt).toLocaleDateString()} · {formatTime(b.clearedAt)}
+                      {b.clearedByName ? ` · ${b.clearedByName}` : ''}
                     </p>
                   </div>
-                  <p className="text-base font-extrabold text-emerald-700">{formatMoney(b.totalAmount, currency)}</p>
+                  <p className="shrink-0 font-mono text-sm font-medium tabular-nums text-[#15803d]">
+                    {formatMoney(b.totalAmount, currency)}
+                  </p>
                 </div>
-                <ul className="mt-3 space-y-1 text-xs text-stone-600">
+                <ul className="mt-3 space-y-1.5 text-xs text-[#525252]">
                   {b.items.map((it, idx) => (
                     <li key={idx} className="flex justify-between gap-2">
                       <span className="truncate">
-                        <span className="font-bold text-stone-800">{it.quantity}×</span> {it.name}
+                        <span className="font-mono text-[#111111]">{it.quantity}×</span> {it.name}
                       </span>
-                      <span className="shrink-0 font-semibold">{formatMoney(it.price * it.quantity, currency)}</span>
+                      <span className="shrink-0 font-mono tabular-nums">{formatMoney(it.price * it.quantity, currency)}</span>
                     </li>
                   ))}
                 </ul>
@@ -322,8 +337,8 @@ export default function TableBills() {
 
       <ConfirmDialog
         open={Boolean(confirmCancelItem)}
-        title={`Cancel "${confirmCancelItem?.name || 'item'}"?`}
-        message={`This removes "${confirmCancelItem?.name}" from ${confirmCancelItem?.tableNumber}'s order and updates the bill across Customer, Kitchen, Staff, and Admin.`}
+        title={`Cancel "${confirmCancelItem?.name || 'item'}"`}
+        message={`This removes "${confirmCancelItem?.name}" from ${confirmCancelItem?.tableNumber}'s order and updates the bill across all screens.`}
         confirmLabel="Cancel item"
         busy={canceling}
         onConfirm={handleConfirmCancelItem}
@@ -332,9 +347,9 @@ export default function TableBills() {
 
       <ConfirmDialog
         open={Boolean(confirmClear)}
-        title={`Mark ${confirmClear?.tableNumber || 'table'} paid & clear?`}
-        message={`Total bill is ${formatMoney(confirmClear?.billTotal || 0, currency)}. Clearing ends the current guest session and resets the table to Available.`}
-        confirmLabel="Mark Paid & Clear"
+        title={`Mark ${confirmClear?.tableNumber || 'table'} paid & clear`}
+        message={`Total bill is ${formatMoney(confirmClear?.billTotal || 0, currency)}. Clearing ends the current guest session and resets the table.`}
+        confirmLabel="Mark paid & clear"
         danger={false}
         busy={clearing}
         onConfirm={handleConfirmClear}

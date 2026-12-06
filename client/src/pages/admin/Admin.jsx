@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { KeyRound, LayoutDashboard, LayoutGrid, Moon, ReceiptText, Settings as SettingsIcon, Sun, UtensilsCrossed, Users } from 'lucide-react';
 import DashboardLayout from '../../components/DashboardLayout.jsx';
 import Modal from '../../components/Modal.jsx';
@@ -17,9 +17,9 @@ import Settings from './Settings.jsx';
 
 const TABS = [
   { key: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { key: 'bills', label: 'Table Bills', icon: ReceiptText },
+  { key: 'bills', label: 'Table bills', icon: ReceiptText },
   { key: 'tables', label: 'Tables & QR', icon: LayoutGrid },
-  { key: 'menu', label: 'Food & Menu', icon: UtensilsCrossed },
+  { key: 'menu', label: 'Menu', icon: UtensilsCrossed },
   { key: 'team', label: 'Team', icon: Users },
   { key: 'settings', label: 'Settings', icon: SettingsIcon },
 ];
@@ -74,8 +74,8 @@ export default function Admin() {
       });
       setPinAction(null);
       setPin('');
-      if (pinAction === 'start') toast.success('Day started! Guests can now place orders.');
-      else toast.info('Day ended — daily orders & revenue saved to Daily History.');
+      if (pinAction === 'start') toast.success('Service day started. Guests can now place orders.');
+      else toast.info('Service day closed and archived to daily history.');
     } catch (err) {
       setPinError(errMsg(err, 'Invalid PIN'));
     } finally {
@@ -84,67 +84,69 @@ export default function Admin() {
   };
 
   return (
-    <DashboardLayout title={active.label} nav={TABS} activeKey={tab} onSelect={setTab} connected={connected} showSound>
-      {/* Service Day Control Bar — Start / End the Day */}
-      <div
-        className={`mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-4 py-3 shadow-sm ${
-          isDayOpen ? 'border-emerald-200 bg-emerald-50/80' : 'border-amber-200 bg-amber-50/80'
-        }`}
-      >
-        <div className="flex items-center gap-3">
+    <DashboardLayout
+      title={active.label}
+      nav={TABS}
+      activeKey={tab}
+      onSelect={setTab}
+      connected={connected}
+      showSound
+    >
+      {/* Service Day Control Bar */}
+      <div className="card mb-5 flex flex-wrap items-center justify-between gap-3.5 px-4 py-3.5 sm:mb-6 sm:gap-4 sm:px-5 sm:py-4">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
           <span
-            className={`flex h-10 w-10 items-center justify-center rounded-xl ${
-              isDayOpen ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'
-            }`}
-          >
-            {isDayOpen ? <Sun size={20} /> : <Moon size={20} />}
-          </span>
-          <div>
-            <p className="text-sm font-extrabold text-stone-900">
-              {isDayOpen ? 'Day Started — Accepting Orders' : 'Day Not Started — Ordering Closed'}
+            className={`h-2.5 w-2.5 shrink-0 rounded-full ${isDayOpen ? 'bg-[#15803d]' : 'bg-[#6b6b6b]'}`}
+            aria-hidden="true"
+          />
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-[#111111]">
+              {isDayOpen ? 'Service open — accepting table orders' : 'Service closed — ordering paused'}
             </p>
-            <p className="text-xs text-stone-600">
+            <p className="text-xs text-[#6b6b6b]">
               {isDayOpen
                 ? restaurant?.dayStartedAt
-                  ? `Service opened at ${formatTime(restaurant.dayStartedAt)}`
-                  : 'Customers can currently place orders from table QR codes.'
-                : 'Click "Start the Day" to allow customers to place orders.'}
+                  ? `Opened at ${formatTime(restaurant.dayStartedAt)}`
+                  : 'Guests can place orders from table QR codes.'
+                : 'Start the day to allow guests to place orders.'}
             </p>
           </div>
         </div>
-        <div className="flex gap-2">
+
+        <div className="flex w-full gap-2 sm:w-auto">
           <button
             type="button"
             disabled={dayBusy || isDayOpen}
             onClick={() => openPinPrompt('start')}
-            className="btn-success !px-4 !py-2 text-xs"
+            className="btn-success flex-1 btn-sm sm:flex-none"
           >
-            <Sun size={15} /> Start the Day
+            <Sun size={14} strokeWidth={1.5} /> Start day
           </button>
           <button
             type="button"
             disabled={dayBusy || !isDayOpen}
             onClick={() => openPinPrompt('end')}
-            className="btn-danger !px-4 !py-2 text-xs"
+            className="btn-danger flex-1 btn-sm sm:flex-none"
           >
-            <Moon size={15} /> End the Day
+            <Moon size={14} strokeWidth={1.5} /> End day
           </button>
         </div>
       </div>
-      {/* Always-visible tab strip so Tables & Food management are 1 click away even on narrow screens */}
-      <div className="no-scrollbar mb-6 flex gap-2 overflow-x-auto border-b border-stone-200 pb-3">
+
+      {/* Compact tab bar only on mobile/tablet where sidebar is collapsed */}
+      <div className="no-scrollbar -mx-4 mb-5 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:mb-6 sm:px-0 lg:hidden">
         {TABS.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
             type="button"
             onClick={() => setTab(key)}
-            className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+            className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
               tab === key
-                ? 'bg-amber-500 text-white shadow-sm'
-                : 'border border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+                ? 'bg-[#111111] text-white'
+                : 'bg-[#f5f5f5] text-[#525252] hover:bg-[#e5e5e5] hover:text-[#111111]'
             }`}
           >
-            <Icon size={16} /> {label}
+            <Icon size={14} strokeWidth={1.5} /> {label}
           </button>
         ))}
       </div>
@@ -159,18 +161,18 @@ export default function Admin() {
       <Modal
         open={Boolean(pinAction)}
         onClose={() => !dayBusy && setPinAction(null)}
-        title={pinAction === 'start' ? 'Enter PIN to Start the Day' : 'Enter PIN to End the Day'}
+        title={pinAction === 'start' ? 'Start service day' : 'End service day'}
         width="max-w-sm"
       >
         <form onSubmit={submitDayPin} className="space-y-4 p-5">
-          <p className="text-sm text-stone-600">
+          <p className="text-sm leading-relaxed text-[#525252]">
             {pinAction === 'start'
-              ? 'Enter your day control PIN to open ordering for customers.'
-              : 'Enter your day control PIN to close ordering and archive today’s orders & revenue to Daily History.'}
+              ? 'Enter your security PIN to open table ordering.'
+              : 'Enter your security PIN to close ordering and archive today’s revenue to daily history.'}
           </p>
 
           {pinError && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-red-700">
+            <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm font-medium text-[#b91c1c]">
               {pinError}
             </div>
           )}
@@ -178,7 +180,7 @@ export default function Admin() {
           <div>
             <label className="label" htmlFor="day-pin">Security PIN</label>
             <div className="relative">
-              <KeyRound size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" />
+              <KeyRound size={15} strokeWidth={1.5} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6b6b6b]" />
               <input
                 id="day-pin"
                 type="password"
@@ -188,24 +190,24 @@ export default function Admin() {
                 minLength={4}
                 maxLength={6}
                 placeholder="••••"
-                className="input pl-10 font-mono text-lg tracking-[0.4em]"
+                className="input pl-9 font-mono text-base tracking-[0.35em]"
                 value={pin}
                 onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
               />
             </div>
-            <p className="mt-1.5 text-[11px] text-stone-400">Default PIN is 1234. You can change it anytime in Settings.</p>
+            <p className="mt-1.5 text-xs text-[#6b6b6b]">Default PIN is 1234. You can change it in Settings.</p>
           </div>
 
-          <div className="flex justify-end gap-2 pt-1">
+          <div className="flex flex-wrap justify-end gap-2 pt-1">
             <button type="button" disabled={dayBusy} onClick={() => setPinAction(null)} className="btn-secondary">
               Cancel
             </button>
             <button
               type="submit"
               disabled={dayBusy || pin.length < 4}
-              className={pinAction === 'start' ? 'btn-success' : 'btn bg-red-600 text-white shadow-sm hover:bg-red-700'}
+              className={pinAction === 'start' ? 'btn-success' : 'btn bg-[#b91c1c] text-white hover:bg-[#991b1b]'}
             >
-              {dayBusy ? 'Verifying…' : pinAction === 'start' ? 'Start the Day' : 'End the Day'}
+              {dayBusy ? 'Verifying…' : pinAction === 'start' ? 'Start day' : 'End day'}
             </button>
           </div>
         </form>

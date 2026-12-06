@@ -1,18 +1,18 @@
 /** Fallback website config before GET /api/public/site-config finishes loading. */
 export const DEFAULT_SITE_CONFIG = {
-  heroBadge: 'QR Ordering · Table Management · Real-Time',
-  heroTitle: 'Every table,',
-  heroHighlight: 'perfectly served.',
+  heroBadge: 'QR ordering and table service',
+  heroTitle: 'QR ordering from table',
+  heroHighlight: 'straight to the kitchen',
   heroSubtitle:
-    'Seamless QR dining for modern restaurants and cafés — guests scan to browse and order from their phone while your kitchen and floor stay effortlessly in sync.',
-  aboutTitle: 'Built in Itahari for modern hospitality',
+    'Guests scan a tabletop QR code to browse the menu and order from their phone while kitchen displays and floor staff update in real time.',
+  aboutTitle: 'Built in Itahari for everyday service',
   aboutLocation: 'Itahari, Sunsari, Nepal',
   aboutDescription:
-    'Based in Itahari, Nepal, we craft fast, reliable digital ordering and table management software for local cafés, dining rooms, and busy kitchens. Our mission is to help hospitality teams serve faster, reduce errors, and deliver a calmer, more memorable guest experience without complicated hardware.',
+    'Based in Itahari, Nepal, MeroTable builds fast QR ordering and table management software for cafés, dining rooms, and busy kitchens. It runs on any phone or tablet in NPR with no proprietary hardware.',
   clients: [{ name: 'Brewkul', subtitle: 'Café & Dining', location: 'Itahari, Nepal' }],
   kitchens: [{ name: 'Brewkul Kitchen', subtitle: 'Live KDS & Bar Station', location: 'Itahari, Nepal' }],
   contact: {
-    whatsappNumber: '+977 98XXXXXXXX',
+    whatsappNumber: '+977 980-000-0000',
     whatsappUrl: 'https://wa.me/9779800000000',
     instagramHandle: '@merotable',
     instagramUrl: 'https://instagram.com/merotable',
@@ -21,5 +21,5 @@ export const DEFAULT_SITE_CONFIG = {
     email: 'hello@merotable.com',
     location: 'Itahari, Sunsari, Nepal',
   },
-  footerNote: 'Based in Itahari, Nepal · Crafted for modern hospitality.',
+  footerNote: 'Based in Itahari, Nepal',
 };

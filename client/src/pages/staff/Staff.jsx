@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   BellRing,
@@ -9,17 +9,18 @@ import {
   LayoutDashboard,
   LayoutGrid,
   LogOut,
+  Menu,
   ReceiptText,
   RotateCcw,
   UtensilsCrossed,
   Volume2,
   VolumeX,
-  Wifi,
-  WifiOff,
+  X,
   XCircle,
 } from 'lucide-react';
+import Logo from '../../components/Logo.jsx';
 import Modal, { ConfirmDialog } from '../../components/Modal.jsx';
-import { EmptyState, Spinner, StatusBadge } from '../../components/ui.jsx';
+import { EmptyState, Spinner, StatusBadge, TableTag } from '../../components/ui.jsx';
 import api, { errMsg } from '../../lib/api.js';
 import { useAuthStore } from '../../store/authStore.js';
 import { useSocket } from '../../hooks/useSocket.js';
@@ -28,12 +29,6 @@ import { toast } from '../../store/toastStore.js';
 import { isSoundUnlocked, onSoundUnlock, playAlert, playChime, unlockAudio } from '../../lib/sound.js';
 import { CALL_LABELS, formatElapsed, formatMoney, formatTime, minutesSince, removeById, shortId, upsertById } from '../../lib/format.js';
 
-const TABLE_ACCENT = {
-  available: { bar: 'bg-emerald-500', card: 'border-emerald-200/90 bg-white' },
-  occupied: { bar: 'bg-amber-500', card: 'border-amber-200 bg-amber-50/40' },
-  calling: { bar: 'bg-red-500 animate-pulse', card: 'border-red-300 bg-red-50/70 ring-2 ring-red-200' },
-};
-
 function CallCard({ call, now, me, onClaim, onResolve, busy }) {
   const mins = minutesSince(call.createdAt, now);
   const mine = String(call.claimedBy) === me.id;
@@ -41,48 +36,40 @@ function CallCard({ call, now, me, onClaim, onResolve, busy }) {
 
   return (
     <div
-      className={`rounded-2xl border bg-white p-4 shadow-sm transition ${
+      className={`rounded-2xl border bg-[#ffffff] p-4 ${
         call.status === 'claimed'
-          ? 'border-emerald-200 bg-emerald-50/40'
+          ? 'border-emerald-200/90'
           : mins >= 3
-            ? 'border-red-300 ring-2 ring-red-100'
-            : 'border-amber-200'
+            ? 'border-red-300/90'
+            : 'border-[#111111]/10'
       }`}
     >
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
-              call.status === 'claimed' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-600'
-            }`}
-          >
-            <BellRing size={20} className={call.status === 'pending' ? 'animate-ring' : ''} />
-          </span>
-          <div>
-            <p className="text-base font-extrabold text-stone-900">
-              {call.tableNumber} · <span className="text-emerald-700">{CALL_LABELS[call.type]}</span>
-            </p>
-            <p className="text-xs font-medium text-stone-500">
-              Waiting <span className="font-mono font-bold tabular-nums text-stone-700">{formatElapsed(call.createdAt, now)}</span>
-              {call.status === 'claimed' && (
-                <span className="ml-1.5 font-semibold text-emerald-700">
-                  · {mine ? 'You are on it' : `${call.claimedByName || 'Waiter'} on the way`}
-                </span>
-              )}
-            </p>
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <TableTag number={call.tableNumber} status={call.status === 'claimed' ? 'available' : 'calling'} />
+            <span className="text-sm font-medium text-[#111111]">{CALL_LABELS[call.type]}</span>
           </div>
+          <p className="text-xs text-[#6b6b6b]">
+            Waiting <span className="font-mono font-medium tabular-nums text-[#111111]">{formatElapsed(call.createdAt, now)}</span>
+            {call.status === 'claimed' && (
+              <span className="ml-1.5 font-medium text-[#15803d]">
+                · {mine ? 'You are on it' : `${call.claimedByName || 'Waiter'} on the way`}
+              </span>
+            )}
+          </p>
         </div>
       </div>
 
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3.5 flex flex-wrap gap-2">
         {call.status === 'pending' && (
-          <button type="button" onClick={() => onClaim(call)} disabled={busy} className="btn-primary flex-1 !py-2.5 text-xs">
-            <Hand size={15} /> On My Way
+          <button type="button" onClick={() => onClaim(call)} disabled={busy} className="btn-primary min-w-[116px] flex-1 btn-sm">
+            <Hand size={14} strokeWidth={1.5} /> On my way
           </button>
         )}
         {canResolve && (
-          <button type="button" onClick={() => onResolve(call)} disabled={busy} className="btn-success flex-1 !py-2.5 text-xs">
-            <Check size={15} /> Resolve
+          <button type="button" onClick={() => onResolve(call)} disabled={busy} className="btn-success min-w-[100px] flex-1 btn-sm">
+            <Check size={14} strokeWidth={1.5} /> Resolve
           </button>
         )}
       </div>
@@ -107,6 +94,7 @@ export default function Staff() {
   const [billTableId, setBillTableId] = useState(null);
   const [view, setView] = useState('all'); // 'all' | 'calls' | 'ready' | 'tables' | 'cancel'
   const [sound, setSound] = useState(isSoundUnlocked());
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const now = useNow(1000);
 
   const callsRef = useRef([]);
@@ -115,6 +103,15 @@ export default function Staff() {
   readyRef.current = ready;
 
   useEffect(() => onSoundUnlock(setSound), []);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileMenuOpen]);
 
   const loadAll = useCallback(async () => {
     try {
@@ -195,7 +192,13 @@ export default function Staff() {
           const existing = prev.find((t) => String(t._id) === String(table._id));
           const sameSession = existing && existing.activeSessionId === table.activeSessionId;
           const merged = sameSession
-            ? { ...existing, ...table, orders: table.orders ?? existing.orders ?? [], billTotal: table.billTotal ?? existing.billTotal ?? 0, itemCount: table.itemCount ?? existing.itemCount ?? 0 }
+            ? {
+                ...existing,
+                ...table,
+                orders: table.orders ?? existing.orders ?? [],
+                billTotal: table.billTotal ?? existing.billTotal ?? 0,
+                itemCount: table.itemCount ?? existing.itemCount ?? 0,
+              }
             : { ...table, orders: table.orders ?? [], billTotal: table.billTotal ?? 0, itemCount: table.itemCount ?? 0 };
           return upsertById(prev, merged);
         }),
@@ -267,94 +270,182 @@ export default function Staff() {
   const billTable = tables.find((t) => t._id === billTableId) || null;
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-emerald-50/60 via-stone-50 to-stone-100">
-      {/* Dedicated Staff Top Command Header — distinct emerald floor theme */}
-      <header className="sticky top-0 z-30 border-b border-emerald-900/10 bg-emerald-900 text-white shadow-md">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-500 text-white shadow">
-              <ConciergeBell size={20} />
-            </span>
-            <div>
+    <div className="min-h-screen overflow-x-hidden bg-[#fafafa] text-[#111111]">
+      {/* Quiet unified translucent top bar */}
+      <header className="sticky top-0 z-30 border-b border-[#111111]/10 bg-[#fafafa]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-4 py-2.5 sm:px-6 sm:py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <Logo to="/staff" />
+            <span className="hidden h-4 w-px bg-zinc-200 md:block" aria-hidden="true" />
+            <div className="hidden min-w-0 md:block">
               <div className="flex items-center gap-2">
-                <h1 className="text-base font-extrabold tracking-tight sm:text-lg">{restaurant?.name || 'Floor Service'}</h1>
-                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${connected ? 'bg-emerald-400/20 text-emerald-200' : 'bg-red-500/30 text-red-200'}`}>
-                  {connected ? <Wifi size={12} /> : <WifiOff size={12} />}
+                <p className="truncate text-sm font-medium text-[#111111]">{restaurant?.name || 'Staff floor'}</p>
+                <span className="inline-flex shrink-0 items-center gap-1.5 text-xs text-[#6b6b6b]">
+                  <span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-[#15803d]' : 'bg-[#b91c1c]'}`} />
                   {connected ? 'Live' : 'Offline'}
                 </span>
               </div>
-              <p className="text-xs text-emerald-200/80">Staff Floor · {user?.name}</p>
+              <p className="truncate text-xs text-[#6b6b6b]">Floor · {user?.name}</p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Desktop actions */}
+          <div className="hidden items-center gap-2 md:flex">
             {user?.role === 'admin' && (
               <>
-                <Link to="/admin" className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20">
-                  <LayoutDashboard size={14} /> Admin
+                <Link to="/admin" className="btn-secondary btn-sm">
+                  <LayoutDashboard size={14} strokeWidth={1.5} /> Admin
                 </Link>
-                <Link to="/kitchen" className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20">
-                  <ChefHat size={14} /> Kitchen
+                <Link to="/kitchen" className="btn-secondary btn-sm">
+                  <ChefHat size={14} strokeWidth={1.5} /> Kitchen
                 </Link>
               </>
             )}
             <button
               type="button"
               onClick={unlockAudio}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                sound ? 'bg-emerald-500/25 text-emerald-100' : 'bg-amber-400 text-stone-900'
-              }`}
+              className="btn-secondary btn-sm"
             >
-              {sound ? <Volume2 size={14} /> : <VolumeX size={14} />}
-              <span className="hidden sm:inline">{sound ? 'Sound on' : 'Enable sound'}</span>
+              {sound ? (
+                <Volume2 size={14} strokeWidth={1.5} className="text-[#15803d]" />
+              ) : (
+                <VolumeX size={14} strokeWidth={1.5} className="text-[#6b6b6b]" />
+              )}
+              <span>{sound ? 'Sound on' : 'Enable sound'}</span>
             </button>
+            <button type="button" onClick={handleLogout} className="btn-ghost btn-sm">
+              <LogOut size={14} strokeWidth={1.5} /> Sign out
+            </button>
+          </div>
+
+          {/* Mobile right: live indicator dot + hamburger */}
+          <div className="flex shrink-0 items-center gap-2 md:hidden">
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#111111]/10 bg-[#ffffff] px-2.5 py-1 text-xs font-medium text-[#525252]"
+              title={connected ? 'Live sync connected' : 'Reconnecting'}
+            >
+              <span className={`h-2 w-2 rounded-full ${connected ? 'bg-[#15803d]' : 'bg-[#b91c1c]'}`} aria-hidden="true" />
+              <span>{connected ? 'Live' : 'Offline'}</span>
+            </span>
             <button
               type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-500/80"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-expanded={mobileMenuOpen}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#111111]/10 bg-[#ffffff] text-[#111111] transition-colors hover:bg-[#f5f5f5]"
             >
-              <LogOut size={14} /> Sign out
+              {mobileMenuOpen ? <X size={18} strokeWidth={1.5} /> : <Menu size={18} strokeWidth={1.5} />}
             </button>
           </div>
         </div>
+
+        {/* Mobile slide-down menu */}
+        {mobileMenuOpen && (
+          <div className="animate-fade-in border-t border-[#111111]/[0.08] bg-[#ffffff] px-4 py-4 shadow-[0_12px_28px_rgba(17,17,17,0.08)] md:hidden">
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3 rounded-xl border border-[#111111]/[0.08] bg-[#fafafa] px-3.5 py-2.5">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-[#111111]">{restaurant?.name || 'Staff floor'}</p>
+                  <p className="truncate text-xs text-[#6b6b6b]">Floor · {user?.name}</p>
+                </div>
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#ffffff] px-2.5 py-1 text-xs font-medium text-[#525252] ring-1 ring-[#111111]/[0.08]">
+                  <span className={`h-2 w-2 rounded-full ${connected ? 'bg-[#15803d]' : 'bg-[#b91c1c]'}`} />
+                  {connected ? 'Live' : 'Offline'}
+                </span>
+              </div>
+
+              {user?.role === 'admin' && (
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    to="/admin"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="btn-secondary h-10 w-full justify-center text-xs"
+                  >
+                    <LayoutDashboard size={15} strokeWidth={1.5} /> Admin
+                  </Link>
+                  <Link
+                    to="/kitchen"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="btn-secondary h-10 w-full justify-center text-xs"
+                  >
+                    <ChefHat size={15} strokeWidth={1.5} /> Kitchen
+                  </Link>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2 border-t border-[#111111]/[0.08] pt-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    unlockAudio();
+                  }}
+                  className="btn-secondary h-10 w-full justify-start px-3.5 text-sm"
+                >
+                  {sound ? (
+                    <Volume2 size={16} strokeWidth={1.5} className="text-[#15803d]" />
+                  ) : (
+                    <VolumeX size={16} strokeWidth={1.5} className="text-[#6b6b6b]" />
+                  )}
+                  <span>{sound ? 'Sound alerts on' : 'Enable sound alerts'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    handleLogout();
+                  }}
+                  className="btn-danger h-10 w-full justify-start px-3.5 text-sm"
+                >
+                  <LogOut size={16} strokeWidth={1.5} /> Sign out
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </header>
 
-      <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
-        {/* Live KPI Summary Strip */}
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className={`rounded-2xl border p-4 shadow-sm ${pendingCalls > 0 ? 'border-red-300 bg-red-50' : 'border-stone-200 bg-white'}`}>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">Open Calls</p>
-            <p className={`mt-1 text-2xl font-extrabold ${pendingCalls > 0 ? 'text-red-600' : 'text-stone-900'}`}>{calls.length}</p>
+      <main className="mx-auto max-w-[1440px] space-y-5 px-3.5 py-5 sm:space-y-6 sm:px-6 sm:py-6">
+        {/* Clean numeric KPI strip */}
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+          <div className={`card p-3.5 sm:p-4 ${pendingCalls > 0 ? 'border-red-300/90' : ''}`}>
+            <p className="truncate text-xs font-medium text-[#6b6b6b]">Open calls</p>
+            <p className={`mt-1 font-mono text-xl font-medium tabular-nums sm:text-2xl ${pendingCalls > 0 ? 'text-[#b91c1c]' : 'text-[#111111]'}`}>
+              {calls.length}
+            </p>
           </div>
-          <div className={`rounded-2xl border p-4 shadow-sm ${ready.length > 0 ? 'border-emerald-300 bg-emerald-50' : 'border-stone-200 bg-white'}`}>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">Ready to Serve</p>
-            <p className={`mt-1 text-2xl font-extrabold ${ready.length > 0 ? 'text-emerald-700' : 'text-stone-900'}`}>{ready.length}</p>
+          <div className={`card p-3.5 sm:p-4 ${ready.length > 0 ? 'border-emerald-200/90' : ''}`}>
+            <p className="truncate text-xs font-medium text-[#6b6b6b]">Ready to serve</p>
+            <p className={`mt-1 font-mono text-xl font-medium tabular-nums sm:text-2xl ${ready.length > 0 ? 'text-[#15803d]' : 'text-[#111111]'}`}>
+              {ready.length}
+            </p>
           </div>
-          <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">Occupied Tables</p>
-            <p className="mt-1 text-2xl font-extrabold text-amber-600">{occupiedCount}</p>
+          <div className="card p-3.5 sm:p-4">
+            <p className="truncate text-xs font-medium text-[#6b6b6b]">Occupied tables</p>
+            <p className="mt-1 font-mono text-xl font-medium tabular-nums text-[#111111] sm:text-2xl">{occupiedCount}</p>
           </div>
-          <div className="rounded-2xl border border-stone-200 bg-white p-4 shadow-sm">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">Available Tables</p>
-            <p className="mt-1 text-2xl font-extrabold text-emerald-600">{availableCount}</p>
+          <div className="card p-3.5 sm:p-4">
+            <p className="truncate text-xs font-medium text-[#6b6b6b]">Available tables</p>
+            <p className="mt-1 font-mono text-xl font-medium tabular-nums text-[#15803d] sm:text-2xl">{availableCount}</p>
           </div>
         </div>
 
-        {/* Segmented Filter Pills */}
-        <div className="no-scrollbar flex gap-2 overflow-x-auto">
+        {/* Segmented filter bar */}
+        <div className="no-scrollbar -mx-3.5 flex gap-1.5 overflow-x-auto px-3.5 sm:mx-0 sm:px-0">
           {[
-            ['all', 'All Floor'],
+            ['all', 'All floor'],
             ['calls', `Calls (${calls.length})`],
             ['ready', `Ready (${ready.length})`],
             ['tables', `Tables (${tables.length})`],
-            ['cancel', 'Cancel Items'],
+            ['cancel', 'Cancel items'],
           ].map(([key, label]) => (
             <button
               key={key}
               type="button"
               onClick={() => setView(key)}
-              className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition ${
-                view === key ? 'bg-emerald-700 text-white shadow-sm' : 'border border-stone-200 bg-white text-stone-600 hover:bg-stone-50'
+              className={`shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-medium tabular-nums transition-colors ${
+                view === key
+                  ? 'bg-[#111111] text-white'
+                  : 'bg-[#f5f5f5] text-[#525252] hover:bg-[#e5e5e5] hover:text-[#111111]'
               }`}
             >
               {label}
@@ -370,13 +461,13 @@ export default function Staff() {
               <div className={`grid gap-6 ${view === 'all' ? 'lg:grid-cols-2' : ''}`}>
                 {(view === 'all' || view === 'calls') && (
                   <section>
-                    <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-stone-900">
-                      <BellRing size={18} className="text-red-500" /> Priority Guest Calls
-                      {pendingCalls > 0 && <span className="badge bg-red-500 text-white">{pendingCalls} new</span>}
-                    </h2>
+                    <div className="mb-3 flex items-center justify-between">
+                      <h2 className="text-[15px] font-medium text-[#111111]">Guest calls</h2>
+                      {pendingCalls > 0 && <span className="badge bg-red-50 text-[#b91c1c]">{pendingCalls} open</span>}
+                    </div>
                     <div className="space-y-3">
                       {sortedCalls.length === 0 ? (
-                        <EmptyState icon={ConciergeBell} title="All tables happy" hint="New water, cutlery, and bill requests appear here with an alert." />
+                        <EmptyState icon={ConciergeBell} title="No active calls" hint="Water, cutlery, and bill requests appear here immediately." />
                       ) : (
                         sortedCalls.map((c) => (
                           <CallCard key={c._id} call={c} now={now} me={user} busy={busyId === c._id} onClaim={claim} onResolve={resolve} />
@@ -388,28 +479,34 @@ export default function Staff() {
 
                 {(view === 'all' || view === 'ready') && (
                   <section>
-                    <h2 className="mb-3 flex items-center gap-2 text-base font-bold text-stone-900">
-                      <UtensilsCrossed size={18} className="text-emerald-600" /> Ready to Serve
-                      {ready.length > 0 && <span className="badge bg-emerald-600 text-white">{ready.length}</span>}
-                    </h2>
+                    <div className="mb-3 flex items-center justify-between">
+                      <h2 className="text-[15px] font-medium text-[#111111]">Ready at kitchen pass</h2>
+                      {ready.length > 0 && <span className="badge bg-[#ebf7ef] text-[#15803d]">{ready.length} ready</span>}
+                    </div>
                     <div className="space-y-3">
                       {ready.length === 0 ? (
                         <EmptyState icon={UtensilsCrossed} title="Kitchen pass is clear" hint="Dishes marked ready by the kitchen appear here." />
                       ) : (
                         ready.map((o) => (
-                          <div key={o._id} className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm">
-                            <div className="flex items-start justify-between gap-3">
-                              <div>
-                                <p className="text-base font-extrabold text-stone-900">
-                                  {o.tableNumber} <span className="text-xs font-semibold text-stone-400">#{shortId(o._id)}</span>
-                                </p>
-                                <p className="mt-1 text-sm text-stone-600">{o.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}</p>
-                                <p className="mt-1.5 text-xs font-semibold text-stone-400">
-                                  Ready for <span className="font-mono tabular-nums text-emerald-700">{formatElapsed(o.updatedAt, now)}</span>
+                          <div key={o._id} className="card p-4">
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                              <div className="min-w-0 flex-1 space-y-1.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <TableTag number={o.tableNumber} status="available" />
+                                  <span className="font-mono text-xs text-[#6b6b6b]">#{shortId(o._id)}</span>
+                                </div>
+                                <p className="break-words text-sm text-[#111111]">{o.items.map((i) => `${i.quantity}× ${i.name}`).join(', ')}</p>
+                                <p className="text-xs text-[#6b6b6b]">
+                                  Ready for <span className="font-mono tabular-nums text-[#15803d]">{formatElapsed(o.updatedAt, now)}</span>
                                 </p>
                               </div>
-                              <button type="button" onClick={() => serve(o)} disabled={busyId === o._id} className="btn-success shrink-0 !px-4 !py-2.5 text-xs">
-                                <Check size={15} /> Mark Served
+                              <button
+                                type="button"
+                                onClick={() => serve(o)}
+                                disabled={busyId === o._id}
+                                className="btn-success w-full shrink-0 btn-sm sm:w-auto"
+                              >
+                                <Check size={14} strokeWidth={1.5} /> Mark served
                               </button>
                             </div>
                           </div>
@@ -421,46 +518,49 @@ export default function Staff() {
               </div>
             )}
 
-            {(view === 'cancel') && (
+            {view === 'cancel' && (
               <section className="space-y-3">
-                <h2 className="flex items-center gap-2 text-base font-bold text-stone-900">
-                  <XCircle size={18} className="text-red-500" /> Cancel Ordered Items
-                </h2>
+                <h2 className="text-[15px] font-medium text-[#111111]">Cancel ordered items</h2>
                 {tables.every((t) => !(t.orders || []).length) ? (
-                  <EmptyState icon={XCircle} title="No active ordered items" hint="Ordered items from any table can be canceled here." />
+                  <EmptyState icon={XCircle} title="No active ordered items" hint="Ordered items from occupied tables can be canceled here." />
                 ) : (
                   <div className="grid gap-4 md:grid-cols-2">
                     {tables
                       .filter((t) => (t.orders || []).length > 0)
                       .map((t) => (
-                        <div key={t._id} className="card p-4">
-                          <div className="mb-3 flex items-center justify-between border-b border-stone-100 pb-2">
-                            <p className="font-extrabold text-stone-900">{t.tableNumber}</p>
-                            <p className="font-bold text-emerald-700">{formatMoney(t.billTotal || 0, currency)}</p>
+                        <div key={t._id} className="card overflow-hidden">
+                          <div className="flex items-center justify-between border-b border-[#111111]/[0.08] bg-[#fafafa] px-4 py-3">
+                            <TableTag number={t.tableNumber} status={t.status} />
+                            <p className="font-mono text-sm font-medium tabular-nums text-[#111111]">
+                              {formatMoney(t.billTotal || 0, currency)}
+                            </p>
                           </div>
-                          <div className="space-y-2">
+                          <ul className="divide-y divide-[#111111]/[0.08] px-4">
                             {(t.orders || []).map((o) =>
                               o.items.map((it, idx) => (
-                                <div key={`${o._id}-${idx}`} className="flex items-center justify-between gap-2 rounded-xl border border-stone-100 bg-stone-50/70 px-3 py-2 text-sm">
-                                  <div className="min-w-0">
-                                    <p className="truncate font-semibold text-stone-800">
-                                      <span className="font-bold">{it.quantity}×</span> {it.name}
+                                <li key={`${o._id}-${idx}`} className="flex items-center justify-between gap-2.5 py-3 text-sm">
+                                  <div className="min-w-0 flex-1">
+                                    <p className="truncate font-medium text-[#111111]">
+                                      <span className="font-mono text-xs text-[#525252]">{it.quantity}×</span> {it.name}
                                     </p>
-                                    <p className="text-[11px] text-stone-500">
-                                      {formatMoney(it.price * it.quantity, currency)} · <span className="capitalize">{o.status}</span>
+                                    <p className="text-xs text-[#6b6b6b]">
+                                      <span className="font-mono tabular-nums">{formatMoney(it.price * it.quantity, currency)}</span> ·{' '}
+                                      <span className="capitalize">{o.status}</span>
                                     </p>
                                   </div>
                                   <button
                                     type="button"
-                                    onClick={() => setConfirmCancelItem({ orderId: o._id, itemIndex: idx, name: it.name, tableNumber: t.tableNumber })}
-                                    className="btn-danger shrink-0 !px-2.5 !py-1.5 text-xs"
+                                    onClick={() =>
+                                      setConfirmCancelItem({ orderId: o._id, itemIndex: idx, name: it.name, tableNumber: t.tableNumber })
+                                    }
+                                    className="btn-danger shrink-0 btn-sm"
                                   >
-                                    <XCircle size={14} /> Cancel
+                                    <XCircle size={13} strokeWidth={1.5} /> Cancel
                                   </button>
-                                </div>
+                                </li>
                               ))
                             )}
-                          </div>
+                          </ul>
                         </div>
                       ))}
                   </div>
@@ -471,86 +571,89 @@ export default function Staff() {
             {(view === 'all' || view === 'tables') && (
               <section>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-2 text-base font-bold text-stone-900">
-                    <LayoutGrid size={18} className="text-emerald-600" /> Floor Table Map
-                  </h2>
-                  <div className="flex gap-3 text-xs font-semibold text-stone-500">
-                    <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Available</span>
-                    <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Occupied</span>
-                    <span className="flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-full bg-red-500" /> Calling</span>
+                  <h2 className="text-[15px] font-medium text-[#111111]">Floor tables</h2>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#6b6b6b]">
+                    <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-[#15803d]" /> Available</span>
+                    <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-amber-500" /> Occupied</span>
+                    <span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-red-600" /> Calling</span>
                   </div>
                 </div>
                 {tables.length === 0 ? (
-                  <EmptyState icon={LayoutGrid} title="No tables configured" hint="Ask your restaurant Admin to add tables." />
+                  <EmptyState icon={LayoutGrid} title="No tables configured" hint="Ask your restaurant admin to add tables." />
                 ) : (
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                     {tables.map((t) => {
-                      const style = TABLE_ACCENT[t.status] || TABLE_ACCENT.available;
                       const tableOrders = t.orders || [];
                       const flatItems = tableOrders.flatMap((o) => o.items.map((it) => ({ ...it, status: o.status })));
                       const billTotal = t.billTotal || 0;
+                      const cardBorder =
+                        t.status === 'calling'
+                          ? 'border-red-300/90'
+                          : t.status === 'occupied'
+                            ? 'border-amber-200/90'
+                            : 'border-[#111111]/10';
 
                       return (
-                        <div key={t._id} className={`flex flex-col overflow-hidden rounded-2xl border shadow-sm transition ${style.card}`}>
-                          <div className={`h-1.5 ${style.bar}`} />
-                          <div className="flex flex-1 flex-col p-4">
-                            <div className="flex items-start justify-between gap-2">
+                        <div key={t._id} className={`flex flex-col rounded-2xl border bg-[#ffffff] p-4 ${cardBorder}`}>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0 space-y-1.5">
+                              <TableTag number={t.tableNumber} status={t.status} />
                               <div>
-                                <p className="text-lg font-extrabold text-stone-900">{t.tableNumber}</p>
-                                <div className="mt-1">
-                                  <StatusBadge status={t.status} label={t.status === 'calling' ? 'Calling staff' : t.status} />
-                                </div>
-                              </div>
-                              <div className="text-right">
-                                <span className="rounded-lg bg-stone-100 px-2 py-0.5 text-[11px] font-bold text-stone-600">{t.capacity} seats</span>
-                                {tableOrders.length > 0 && (
-                                  <p className="mt-1.5 text-base font-extrabold text-emerald-700">{formatMoney(billTotal, currency)}</p>
-                                )}
+                                <StatusBadge status={t.status} label={t.status === 'calling' ? 'Calling staff' : undefined} />
                               </div>
                             </div>
-
-                            {flatItems.length > 0 ? (
-                              <div className="mt-3 flex-1 rounded-xl border border-stone-200/80 bg-white/90 p-2.5">
-                                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-stone-400">
-                                  Ordered items ({flatItems.reduce((s, i) => s + i.quantity, 0)})
-                                </p>
-                                <ul className="max-h-32 space-y-1 overflow-y-auto text-xs">
-                                  {flatItems.map((it, idx) => (
-                                    <li key={idx} className="flex items-center justify-between gap-2">
-                                      <span className="truncate text-stone-700">
-                                        <span className="font-bold">{it.quantity}×</span> {it.name}
-                                        {it.status === 'served' && (
-                                          <span className="ml-1 rounded bg-sky-50 px-1 py-0.5 text-[9px] font-bold text-sky-700">Served</span>
-                                        )}
-                                      </span>
-                                      <span className="shrink-0 font-semibold text-stone-600">{formatMoney(it.price * it.quantity, currency)}</span>
-                                    </li>
-                                  ))}
-                                </ul>
-                              </div>
-                            ) : (
-                              <p className="mt-3 flex-1 text-xs text-stone-400">No orders in current session</p>
-                            )}
-
-                            <div className="mt-3 flex gap-2">
+                            <div className="shrink-0 text-right">
+                              <span className="text-xs text-[#6b6b6b]">{t.capacity} seats</span>
                               {tableOrders.length > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => setBillTableId(t._id)}
-                                  className="btn-primary flex-1 !px-3 !py-2 text-xs"
-                                >
-                                  <ReceiptText size={14} /> Bill
-                                </button>
+                                <p className="mt-1 font-mono text-sm font-medium tabular-nums text-[#111111]">
+                                  {formatMoney(billTotal, currency)}
+                                </p>
                               )}
+                            </div>
+                          </div>
+
+                          {flatItems.length > 0 ? (
+                            <div className="mt-3.5 flex-1 border-t border-[#111111]/[0.08] pt-3">
+                              <p className="mb-1.5 text-xs text-[#6b6b6b]">
+                                Ordered ({flatItems.reduce((s, i) => s + i.quantity, 0)})
+                              </p>
+                              <ul className="max-h-32 space-y-1.5 overflow-y-auto text-xs">
+                                {flatItems.map((it, idx) => (
+                                  <li key={idx} className="flex items-center justify-between gap-2">
+                                    <span className="truncate text-[#111111]">
+                                      <span className="font-mono text-[#525252]">{it.quantity}×</span> {it.name}
+                                    </span>
+                                    <span className="shrink-0 font-mono tabular-nums text-[#525252]">
+                                      {formatMoney(it.price * it.quantity, currency)}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          ) : (
+                            <p className="mt-3.5 flex-1 border-t border-[#111111]/[0.08] pt-3 text-xs text-[#6b6b6b]">
+                              No active orders
+                            </p>
+                          )}
+
+                          <div className="mt-4 flex flex-wrap gap-2">
+                            {tableOrders.length > 0 && (
                               <button
                                 type="button"
-                                onClick={() => setConfirmClear(t)}
-                                disabled={busyId === t._id}
-                                className="btn-secondary flex-1 !px-3 !py-2 text-xs"
+                                onClick={() => setBillTableId(t._id)}
+                                className="btn-primary min-w-[90px] flex-1 btn-sm"
                               >
-                                <RotateCcw size={14} /> Clear
+                                <ReceiptText size={13} strokeWidth={1.5} /> Bill
                               </button>
-                            </div>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setConfirmClear(t)}
+                              disabled={busyId === t._id}
+                              className="btn-secondary min-w-[90px] flex-1 btn-sm"
+                            >
+                              <RotateCcw size={13} strokeWidth={1.5} /> Clear
+                            </button>
                           </div>
                         </div>
                       );
@@ -566,39 +669,45 @@ export default function Staff() {
       <Modal
         open={Boolean(billTable)}
         onClose={() => setBillTableId(null)}
-        title={billTable ? `${billTable.tableNumber} — Order List & Bill` : 'Table Bill'}
+        title={billTable ? `${billTable.tableNumber} — Order & bill` : 'Table bill'}
         width="max-w-lg"
       >
         {billTable && (
-          <div className="space-y-4 p-5">
+          <div className="space-y-4 p-4 sm:p-5">
             {(billTable.orders || []).length === 0 ? (
-              <p className="py-6 text-center text-sm text-stone-400">No orders for this table yet.</p>
+              <p className="py-6 text-center text-sm text-[#6b6b6b]">No orders for this table yet.</p>
             ) : (
               <>
-                <div className="space-y-3">
+                <div className="divide-y divide-[#111111]/[0.08] overflow-hidden rounded-xl border border-[#111111]/10">
                   {(billTable.orders || []).map((o) => (
-                    <div key={o._id} className="rounded-2xl border border-stone-200 bg-stone-50/70 p-3.5">
-                      <div className="mb-2 flex items-center justify-between">
-                        <span className="text-xs font-bold text-stone-700">
-                          Order #{shortId(o._id)} · {formatTime(o.createdAt)}
+                    <div key={o._id} className="bg-[#ffffff] p-3.5">
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-mono text-xs text-[#6b6b6b]">
+                          #{shortId(o._id)} · {formatTime(o.createdAt)}
                         </span>
                         <StatusBadge status={o.status} />
                       </div>
-                      <ul className="space-y-2 text-sm">
+                      <ul className="space-y-2.5 text-sm">
                         {o.items.map((it, idx) => (
-                          <li key={idx} className="flex items-center justify-between gap-2">
-                            <span className="min-w-0 flex-1 text-stone-700">
-                              <span className="font-bold">{it.quantity}×</span> {it.name}
-                              {it.notes && <span className="block text-xs italic text-stone-400">“{it.notes}”</span>}
+                          <li key={idx} className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="min-w-0 flex-1 break-words text-[#111111]">
+                              <span className="font-mono text-xs text-[#525252]">{it.quantity}×</span> {it.name}
+                              {it.notes && <span className="block text-xs text-[#6b6b6b]">Note: {it.notes}</span>}
                             </span>
-                            <span className="shrink-0 font-semibold text-stone-800">{formatMoney(it.price * it.quantity, currency)}</span>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmCancelItem({ orderId: o._id, itemIndex: idx, name: it.name, tableNumber: billTable.tableNumber })}
-                              className="btn-danger shrink-0 !px-2 !py-1 text-[11px]"
-                            >
-                              <XCircle size={13} /> Cancel
-                            </button>
+                            <div className="flex shrink-0 items-center gap-2">
+                              <span className="font-mono text-xs font-medium tabular-nums text-[#111111]">
+                                {formatMoney(it.price * it.quantity, currency)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setConfirmCancelItem({ orderId: o._id, itemIndex: idx, name: it.name, tableNumber: billTable.tableNumber })
+                                }
+                                className="btn-danger shrink-0 btn-sm"
+                              >
+                                Cancel
+                              </button>
+                            </div>
                           </li>
                         ))}
                       </ul>
@@ -606,17 +715,15 @@ export default function Staff() {
                   ))}
                 </div>
 
-                <div className="flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3.5">
-                  <span className="text-base font-bold text-emerald-900">Total Bill</span>
-                  <span className="text-xl font-extrabold text-emerald-700">{formatMoney(billTable.billTotal || 0, currency)}</span>
+                <div className="flex items-center justify-between rounded-xl border border-[#111111]/10 bg-[#fafafa] px-4 py-3.5">
+                  <span className="text-sm font-medium text-[#525252]">Total bill</span>
+                  <span className="font-mono text-lg font-medium tabular-nums text-[#111111]">
+                    {formatMoney(billTable.billTotal || 0, currency)}
+                  </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setConfirmClear(billTable)}
-                  className="btn-success w-full py-3"
-                >
-                  <RotateCcw size={16} /> Clear / Reset Table (Mark Paid)
+                <button type="button" onClick={() => setConfirmClear(billTable)} className="btn-success h-11 w-full">
+                  <RotateCcw size={15} strokeWidth={1.5} /> Mark paid &amp; clear table
                 </button>
               </>
             )}
@@ -626,8 +733,8 @@ export default function Staff() {
 
       <ConfirmDialog
         open={Boolean(confirmCancelItem)}
-        title={`Cancel "${confirmCancelItem?.name || 'item'}"?`}
-        message={`This removes "${confirmCancelItem?.name}" from ${confirmCancelItem?.tableNumber}'s order and updates the table bill immediately.`}
+        title={`Cancel "${confirmCancelItem?.name || 'item'}"`}
+        message={`This removes "${confirmCancelItem?.name}" from ${confirmCancelItem?.tableNumber}'s order and updates the bill immediately.`}
         confirmLabel="Cancel item"
         busy={Boolean(confirmCancelItem && busyId === `${confirmCancelItem.orderId}-${confirmCancelItem.itemIndex}`)}
         onConfirm={handleConfirmCancelItem}
@@ -636,8 +743,8 @@ export default function Staff() {
 
       <ConfirmDialog
         open={Boolean(confirmClear)}
-        title={`Clear ${confirmClear?.tableNumber || 'table'}?`}
-        message="This ends the current guests' session, resolves open calls, and marks the table available for the next party."
+        title={`Clear ${confirmClear?.tableNumber || 'table'}`}
+        message="This ends the current guest session, resolves open calls, and marks the table available."
         confirmLabel="Clear table"
         danger={false}
         busy={Boolean(confirmClear && busyId === confirmClear._id)}
