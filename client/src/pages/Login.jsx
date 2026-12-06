@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ArrowRight, KeyRound, LogIn, LogOut, UserPlus } from 'lucide-react';
+import { ArrowRight, KeyRound, LogIn, LogOut } from 'lucide-react';
 import Logo from '../components/Logo.jsx';
 import GoogleAuthButton from '../components/GoogleAuthButton.jsx';
 import api, { errMsg } from '../lib/api.js';
@@ -114,13 +114,6 @@ export default function Login() {
             <KeyRound size={16} /> Forgot password?
           </Link>
         </form>
-
-        <div className="mt-5 flex items-center justify-between rounded-2xl border border-stone-200 bg-white/80 px-5 py-4 text-sm">
-          <span className="text-stone-600">New restaurant on MeroTable?</span>
-          <Link to="/signup" className="inline-flex items-center gap-1.5 font-bold text-emerald-700 hover:text-emerald-800">
-            <UserPlus size={16} /> Sign up
-          </Link>
-        </div>
       </div>
     </div>
   );
